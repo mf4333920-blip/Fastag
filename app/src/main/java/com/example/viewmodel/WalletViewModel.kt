@@ -66,7 +66,8 @@ data class WalletUiState(
     val isProcessingPayment: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
-    val isUnlockedThisSession: Boolean = false
+    val isUnlockedThisSession: Boolean = false,
+    val pendingPaySound: Boolean = false
 ) {
     val hasPinConfigured: Boolean get() = pinRecord != null
     val configuredPinLength: Int get() = pinRecord?.pinLength ?: 4
@@ -154,7 +155,8 @@ private data class LocalEphemeralState(
     val isProcessingPayment: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
-    val isUnlockedThisSession: Boolean = false
+    val isUnlockedThisSession: Boolean = false,
+    val pendingPaySound: Boolean = false
 )
 
 class WalletViewModel(
@@ -196,7 +198,8 @@ class WalletViewModel(
             isProcessingPayment = eph.isProcessingPayment,
             errorMessage = eph.errorMessage,
             infoMessage = eph.infoMessage,
-            isUnlockedThisSession = eph.isUnlockedThisSession
+            isUnlockedThisSession = eph.isUnlockedThisSession,
+            pendingPaySound = eph.pendingPaySound
         )
     }.stateIn(
         scope = viewModelScope,
@@ -217,6 +220,7 @@ class WalletViewModel(
     fun openTransactionResult(tx: TransactionEntity) = ephemeral.update { it.copy(completedTransaction = tx) }
     fun clearMessages() = ephemeral.update { it.copy(errorMessage = null, infoMessage = null) }
     fun clearCompletedTransaction() = ephemeral.update { it.copy(completedTransaction = null) }
+    fun consumePaySound() = ephemeral.update { it.copy(pendingPaySound = false) }
     fun stagePendingPayment(payment: PendingPayment) = ephemeral.update { it.copy(pendingPayment = payment, errorMessage = null) }
     fun clearPendingPayment() = ephemeral.update { it.copy(pendingPayment = null) }
     fun showInfo(msg: String) = ephemeral.update { it.copy(infoMessage = msg) }
@@ -343,7 +347,14 @@ class WalletViewModel(
                 note = pending.note,
                 sourceFormat = pending.sourceFormat
             ).onSuccess { tx ->
-                ephemeral.update { it.copy(isProcessingPayment = false, pendingPayment = null, completedTransaction = tx) }
+                ephemeral.update {
+                    it.copy(
+                        isProcessingPayment = false,
+                        pendingPayment = null,
+                        completedTransaction = tx,
+                        pendingPaySound = true
+                    )
+                }
                 onSuccess()
             }.onFailure { err ->
                 val msg = err.message ?: "Payment failed."

@@ -115,29 +115,13 @@ fun TransactionRowCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = transaction.title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = PureWhite,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (transaction.isSimulated) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(ElevatedCard)
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                        ) {
-                            Text("TEST", style = MaterialTheme.typography.labelSmall, color = EmberOrange)
-                        }
-                    }
-                }
+                Text(
+                    text = transaction.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     text = Formatters.formatRelativeDate(transaction.timestampMs),
                     style = MaterialTheme.typography.bodySmall,

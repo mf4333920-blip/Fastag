@@ -89,44 +89,48 @@ fun HistoryScreen(
     var showFilterModal by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize().background(ObsidianBg)) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-        item {
-            Column(
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Fixed header cleanly respecting status bar insets (prevents scrolling overlap)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(ObsidianBg)
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = PureWhite
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Transactions",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                        color = PureWhite
+                    )
+                }
+                TestModePill("TEST LEDGER")
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onBack != null) {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = PureWhite
-                                )
-                            }
-                        }
-                        Text(
-                            text = "Transactions",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = PureWhite
-                        )
-                    }
-                    TestModePill("TEST LEDGER")
-                }
-
                 // Search Bar
                 OutlinedTextField(
                     value = uiState.searchQuery,
@@ -154,13 +158,13 @@ fun HistoryScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SummaryMetricCard(
-                        label = "Test Inflow",
+                        label = "Inflow",
                         value = "+${Formatters.formatInr(uiState.filteredInflowPaise, showDecimals = false)}",
                         valueColor = StatusSuccess,
                         modifier = Modifier.weight(1f)
                     )
                     SummaryMetricCard(
-                        label = "Test Outflow",
+                        label = "Outflow",
                         value = "-${Formatters.formatInr(uiState.filteredOutflowPaise, showDecimals = false)}",
                         valueColor = PureWhite,
                         modifier = Modifier.weight(1f)
@@ -242,7 +246,8 @@ fun HistoryScreen(
                 )
             }
         }
-    }
+            }
+        }
 
         // Floating Filters pill button matching video 0:33 & 2:05
         Surface(

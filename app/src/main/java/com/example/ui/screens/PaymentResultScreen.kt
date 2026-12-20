@@ -492,13 +492,7 @@ fun PaymentResultScreen(
                     }
                 }
 
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Simulated local wallet record • Not a real bank or UPI UTR",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AmberGlow.copy(alpha = 0.92f),
-                    textAlign = TextAlign.Center
-                )
+                Spacer(Modifier.height(4.dp))
 
                 // Random simulated redeem code card when purchasing a game/play recharge code
                 if (redeemCode != null) {
@@ -732,7 +726,7 @@ fun PaymentResultScreen(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "on all test merchant spends",
+                                text = "on eligible merchant spends",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontWeight = FontWeight.Medium
                                 ),

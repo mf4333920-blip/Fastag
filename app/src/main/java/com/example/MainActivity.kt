@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,6 +68,7 @@ import com.example.ui.theme.FamAppTheme
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.PureWhite
 import com.example.util.Formatters
+import com.example.util.SoundHelper
 import com.example.viewmodel.WalletViewModel
 import kotlinx.coroutines.launch
 
@@ -112,6 +114,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var route by remember { mutableStateOf<AppRoute>(AppRoute.Splash) }
@@ -130,6 +133,13 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
             viewModel.clearMessages()
+        }
+    }
+
+    LaunchedEffect(uiState.pendingPaySound) {
+        if (uiState.pendingPaySound) {
+            SoundHelper.playFaahPaySound(context)
+            viewModel.consumePaySound()
         }
     }
 
