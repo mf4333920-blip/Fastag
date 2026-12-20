@@ -61,6 +61,7 @@ fun TransactionDetailSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val credit = transaction.isCredit()
+    val testUtr = Formatters.deriveSimulatedTestUtr(transaction.referenceId, transaction.timestampMs)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -175,6 +176,8 @@ fun TransactionDetailSheet(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     DetailLine("Reference ID", transaction.referenceId, mono = true)
                     HorizontalDivider(color = CardBorder, modifier = Modifier.padding(vertical = 8.dp))
+                    DetailLine("Test UTR (Simulated)", testUtr, mono = true)
+                    HorizontalDivider(color = CardBorder, modifier = Modifier.padding(vertical = 8.dp))
                     DetailLine("Counterparty", transaction.counterpartyName)
                     HorizontalDivider(color = CardBorder, modifier = Modifier.padding(vertical = 8.dp))
                     DetailLine("Handle", transaction.counterpartyHandle, mono = true)
@@ -204,6 +207,7 @@ fun TransactionDetailSheet(
                             appendLine("Amount: ${Formatters.formatInr(transaction.amountPaise)}")
                             appendLine("Handle: ${transaction.counterpartyHandle}")
                             appendLine("Reference: ${transaction.referenceId}")
+                            appendLine("Test UTR (Simulated): $testUtr")
                             appendLine("Time: ${Formatters.formatFullDateTime(transaction.timestampMs)}")
                         }
                         val intent = Intent(Intent.ACTION_SEND).apply {

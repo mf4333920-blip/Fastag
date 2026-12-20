@@ -130,7 +130,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 fun QrScannerScreen(
     availableBalancePaise: Long,
     onBack: () -> Unit,
-    onProceedToPin: (PendingPayment) -> Unit
+    onProceedToPin: (PendingPayment) -> Unit,
+    onReceiverScanned: ((ParsedQrReceiver) -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
 
@@ -166,7 +167,11 @@ fun QrScannerScreen(
         when (val result = QrCodeUtils.parsePayload(raw)) {
             is QrParseResult.Valid -> {
                 scanError = null
-                parsedReceiver = result.receiver
+                if (onReceiverScanned != null) {
+                    onReceiverScanned(result.receiver)
+                } else {
+                    parsedReceiver = result.receiver
+                }
             }
             is QrParseResult.Invalid -> {
                 scanError = result.reason
@@ -606,7 +611,11 @@ fun QrScannerScreen(
                             is QrParseResult.Valid -> {
                                 showManualEntrySheet = false
                                 scanLocked.set(true)
-                                parsedReceiver = res.receiver
+                                if (onReceiverScanned != null) {
+                                    onReceiverScanned(res.receiver)
+                                } else {
+                                    parsedReceiver = res.receiver
+                                }
                             }
                             is QrParseResult.Invalid -> {
                                 manualErr = res.reason

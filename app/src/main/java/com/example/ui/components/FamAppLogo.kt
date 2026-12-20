@@ -51,7 +51,7 @@ fun FamAppLogoMark(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.famapp_icon_1797749224402),
+            painter = painterResource(id = R.drawable.img_fam_logo_bird),
             contentDescription = stringResource(R.string.cd_famapp_logo),
             contentScale = ContentScale.Crop,
             modifier = Modifier

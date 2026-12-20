@@ -71,6 +71,17 @@ object Formatters {
         return "FAM-TEST-$num"
     }
 
+    /**
+     * Derives a stable 12-digit simulated test tracking number labeled TEST-
+     * so every receipt, history row, and detail sheet displays the same ID
+     * without changing the local database schema or impersonating a real bank UTR.
+     */
+    fun deriveSimulatedTestUtr(referenceId: String, timestampMs: Long): String {
+        val hashPart = kotlin.math.abs((referenceId.hashCode().toLong() * 31L) + (timestampMs / 1000L))
+        val twelveDigits = (hashPart % 900_000_000_000L) + 100_000_000_000L
+        return "TEST-$twelveDigits"
+    }
+
     fun initialsFor(name: String): String {
         val parts = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         return when {

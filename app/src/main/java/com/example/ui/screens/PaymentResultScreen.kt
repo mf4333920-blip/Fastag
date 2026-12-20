@@ -127,13 +127,17 @@ fun PaymentResultScreen(
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     val credit = transaction.isCredit()
+    val testUtr = remember(transaction.referenceId, transaction.timestampMs) {
+        Formatters.deriveSimulatedTestUtr(transaction.referenceId, transaction.timestampMs)
+    }
+    var utrCopied by remember(transaction.id) { mutableStateOf(false) }
     val redeemCode = remember(transaction.id, transaction.note, transaction.sourceFormat) {
         Formatters.extractRedeemCode(transaction.note)
             ?: if (transaction.sourceFormat == "PLAY_CODE_SIM") {
                 "TEST-${transaction.referenceId.takeLast(4).padStart(4, '0')}-FAM1-TEST"
             } else null
     }
-    var codeCopied by remember { mutableStateOf(false) }
+    var codeCopied by remember(transaction.id) { mutableStateOf(false) }
 
     var revealBalance by remember { mutableStateOf(false) }
     var animateIn by remember(transaction.id) { mutableStateOf(false) }
@@ -202,6 +206,7 @@ fun PaymentResultScreen(
             appendLine("$kind: ${Formatters.formatInr(transaction.amountPaise)}")
             appendLine("Counterparty: ${transaction.counterpartyName} (${transaction.counterpartyHandle})")
             appendLine("Reference: ${transaction.referenceId}")
+            appendLine("Test UTR (Simulated): $testUtr")
             appendLine("Time: ${Formatters.formatFullDateTime(transaction.timestampMs)}")
             append("Note: Local test record only. No real bank or UPI transfer occurred.")
         }
@@ -441,9 +446,55 @@ fun PaymentResultScreen(
                     color = PureWhite.copy(alpha = 0.68f),
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(10.dp))
+
+                // Copyable Simulated Test UTR tracking pill
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xBB071B0E),
+                    border = BorderStroke(1.dp, EmeraldActionBorder.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .bounceClickable(scaleDown = 0.95f) {
+                            clipboard.setText(AnnotatedString(testUtr))
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            utrCopied = true
+                        }
+                        .testTag("result_utr_copy_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "UTR (Test)",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = EmeraldCheckTint
+                        )
+                        Text(
+                            text = testUtr,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = PureWhite
+                        )
+                        Icon(
+                            imageVector = if (utrCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            contentDescription = "Copy Test UTR",
+                            tint = if (utrCopied) EmeraldCheckTint else PureWhite.copy(alpha = 0.85f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Simulated local wallet record • No real bank or UPI transfer",
+                    text = "Simulated local wallet record • Not a real bank or UPI UTR",
                     style = MaterialTheme.typography.labelSmall,
                     color = AmberGlow.copy(alpha = 0.92f),
                     textAlign = TextAlign.Center

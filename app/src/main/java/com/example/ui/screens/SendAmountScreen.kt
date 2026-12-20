@@ -79,14 +79,21 @@ fun SendAmountScreen(
     receiver: ContactEntity,
     availableBalancePaise: Long,
     onBack: () -> Unit,
-    onProceedToPin: (PendingPayment) -> Unit
+    onProceedToPin: (PendingPayment) -> Unit,
+    initialAmountPaise: Long? = null,
+    initialNote: String = "",
+    sourceFormat: String = "FAMAPP"
 ) {
     BackHandler(onBack = onBack)
     val haptic = LocalHapticFeedback.current
 
-    var amountInput by remember { mutableStateOf("0") }
-    var noteText by remember { mutableStateOf("") }
-    var showNoteField by remember { mutableStateOf(false) }
+    var amountInput by remember(receiver, initialAmountPaise) {
+        mutableStateOf(
+            initialAmountPaise?.takeIf { it >= 100L }?.let { Formatters.formatRupeesPlain(it) } ?: "0"
+        )
+    }
+    var noteText by remember(receiver, initialNote) { mutableStateOf(initialNote) }
+    var showNoteField by remember(receiver, initialNote) { mutableStateOf(initialNote.isNotBlank()) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val parsedPaise = Formatters.parseRupeesToPaise(amountInput)
@@ -327,9 +334,9 @@ fun SendAmountScreen(
                                     receiverName = receiver.name,
                                     receiverHandle = receiver.handle,
                                     amountPaise = parsedPaise,
-                                    txType = if (receiver.isMerchant) TxType.QR_PAY else TxType.SENT,
+                                    txType = if (receiver.isMerchant || sourceFormat == "UPI_SIM") TxType.QR_PAY else TxType.SENT,
                                     note = noteText.trim(),
-                                    sourceFormat = "FAMAPP"
+                                    sourceFormat = sourceFormat
                                 )
                             )
                         }

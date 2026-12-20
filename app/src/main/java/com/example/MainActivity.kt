@@ -76,7 +76,13 @@ private sealed interface AppRoute {
     data object Main : AppRoute
     data object QrScanner : AppRoute
     data class PayContacts(val startInSearchMode: Boolean = false) : AppRoute
-    data class SendAmount(val receiver: ContactEntity) : AppRoute
+    data class SendAmount(
+        val receiver: ContactEntity,
+        val initialAmountPaise: Long? = null,
+        val initialNote: String = "",
+        val sourceFormat: String = "FAMAPP",
+        val openedFromScanner: Boolean = false
+    ) : AppRoute
     data object RechargeCode : AppRoute
     data object History : AppRoute
     data object Profile : AppRoute
@@ -203,6 +209,21 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         onProceedToPin = { pendingPayment ->
                             viewModel.stagePendingPayment(pendingPayment)
                             startFingerprintForPayment()
+                        },
+                        onReceiverScanned = { receiver ->
+                            route = AppRoute.SendAmount(
+                                receiver = ContactEntity(
+                                    handle = receiver.handle,
+                                    name = receiver.name,
+                                    subtitle = if (receiver.sourceFormat == "UPI_SIM") "Scanned UPI QR" else "Scanned QR",
+                                    initials = Formatters.initialsFor(receiver.name),
+                                    isMerchant = true
+                                ),
+                                initialAmountPaise = receiver.presetAmountPaise,
+                                initialNote = receiver.note,
+                                sourceFormat = receiver.sourceFormat,
+                                openedFromScanner = true
+                            )
                         }
                     )
                 }
@@ -225,7 +246,12 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                     SendAmountScreen(
                         receiver = current.receiver,
                         availableBalancePaise = uiState.profile?.balancePaise ?: 0L,
-                        onBack = { route = AppRoute.PayContacts() },
+                        initialAmountPaise = current.initialAmountPaise,
+                        initialNote = current.initialNote,
+                        sourceFormat = current.sourceFormat,
+                        onBack = {
+                            route = if (current.openedFromScanner) AppRoute.Main else AppRoute.PayContacts()
+                        },
                         onProceedToPin = { pendingPayment ->
                             viewModel.stagePendingPayment(pendingPayment)
                             startFingerprintForPayment()
