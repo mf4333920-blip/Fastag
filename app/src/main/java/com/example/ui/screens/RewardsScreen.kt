@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.ui.components.SponsorsCarouselSection
 import com.example.ui.components.bounceClickable
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.CardBorder
@@ -411,6 +412,16 @@ fun RewardsScreen(
                     )
                 }
             }
+        }
+
+        // Official Partners & Sponsors Strip
+        item {
+            SponsorsCarouselSection(
+                onSponsorClick = { onOpenRechargeCode() },
+                title = "Sponsored Drops",
+                subtitle = "PARTNERS • TEST",
+                modifier = Modifier.padding(horizontal = 18.dp)
+            )
         }
 
         // Claimable Milestones Section (working interactive coins!)

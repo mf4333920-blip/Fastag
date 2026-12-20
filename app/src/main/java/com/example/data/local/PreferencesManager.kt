@@ -16,7 +16,8 @@ data class AppPreferences(
     val hideBalance: Boolean = false,
     val appLockEnabled: Boolean = false,
     val alertsEnabled: Boolean = true,
-    val hapticsEnabled: Boolean = true
+    val hapticsEnabled: Boolean = true,
+    val biometricEnabled: Boolean = true
 )
 
 class PreferencesManager(private val context: Context) {
@@ -26,6 +27,7 @@ class PreferencesManager(private val context: Context) {
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
         val ALERTS_ENABLED = booleanPreferencesKey("alerts_enabled")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.dataStore.data.map { prefs ->
@@ -34,7 +36,8 @@ class PreferencesManager(private val context: Context) {
             hideBalance = prefs[Keys.HIDE_BALANCE] ?: false,
             appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
             alertsEnabled = prefs[Keys.ALERTS_ENABLED] ?: true,
-            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true
+            hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
+            biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: true
         )
     }
 
@@ -56,5 +59,9 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setHapticsEnabled(value: Boolean) {
         context.dataStore.edit { it[Keys.HAPTICS_ENABLED] = value }
+    }
+
+    suspend fun setBiometricEnabled(value: Boolean) {
+        context.dataStore.edit { it[Keys.BIOMETRIC_ENABLED] = value }
     }
 }

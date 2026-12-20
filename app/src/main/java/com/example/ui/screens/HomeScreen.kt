@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.components.SimulatedBanner
+import com.example.ui.components.SponsorsCarouselSection
 import com.example.ui.components.TapToScanStampCard
 import com.example.ui.components.bounceClickable
 import com.example.ui.components.famTextFieldColors
@@ -805,6 +806,13 @@ fun HomeScreen(
                     }
                 }
             }
+
+            Spacer(Modifier.height(20.dp))
+
+            SponsorsCarouselSection(
+                onSponsorClick = { onOpenRewardsClick() },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             Spacer(Modifier.height(20.dp))
 

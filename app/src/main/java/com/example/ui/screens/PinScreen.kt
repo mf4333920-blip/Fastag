@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.repository.PinVerifyOutcome
+import com.example.security.BiometricAvailability
+import com.example.security.BiometricHelper
+import com.example.security.BiometricHelper.findFragmentActivity
+import com.example.ui.components.InDisplayFingerprintPad
 import com.example.ui.components.PinDotsIndicator
 import com.example.ui.components.SecurePinKeypad
 import com.example.ui.components.TestModePill
@@ -78,6 +83,7 @@ fun PinScreen(
     configuredPinLength: Int,
     pendingPayment: PendingPayment?,
     hapticsEnabled: Boolean,
+    biometricEnabled: Boolean = true,
     isProcessing: Boolean,
     externalFeedback: String?,
     onClearFeedback: () -> Unit,
@@ -113,11 +119,59 @@ fun PinScreen(
         )
     }
 
+    val context = LocalContext.current
     var enteredDigits by remember { mutableStateOf("") }
     var firstEntryTemp by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
     var shakeCount by remember { mutableIntStateOf(0) }
     var isLocked by remember { mutableStateOf(false) }
+    var biometricScanning by remember { mutableStateOf(false) }
+    var biometricVerified by remember { mutableStateOf(false) }
+
+    val showInDisplaySensor = biometricEnabled &&
+        (mode == PinMode.VERIFY_FOR_UNLOCK || mode == PinMode.VERIFY_FOR_PAYMENT) &&
+        stage == PinStage.VERIFY
+
+    val triggerBiometric: () -> Unit = {
+        localError = null
+        onClearFeedback()
+        when (val status = BiometricHelper.checkAvailability(context)) {
+            BiometricAvailability.Ready -> {
+                val activity = context.findFragmentActivity()
+                if (activity == null) {
+                    localError = "Unable to open fingerprint prompt. Use your PIN."
+                } else {
+                    biometricScanning = true
+                    BiometricHelper.launchPrompt(
+                        activity = activity,
+                        title = if (mode == PinMode.VERIFY_FOR_PAYMENT) "Authorize Payment" else "Unlock FamApp",
+                        subtitle = if (mode == PinMode.VERIFY_FOR_PAYMENT && pendingPayment != null) {
+                            "Touch sensor to approve ${Formatters.formatInr(pendingPayment.amountPaise)}"
+                        } else {
+                            "Touch the in-display fingerprint sensor"
+                        },
+                        onSuccess = {
+                            biometricScanning = false
+                            biometricVerified = true
+                            if (mode == PinMode.VERIFY_FOR_PAYMENT) {
+                                onPaymentAuthorized()
+                            } else {
+                                onUnlockAuthorized()
+                            }
+                        },
+                        onError = { err ->
+                            biometricScanning = false
+                            localError = err
+                        }
+                    )
+                }
+            }
+            is BiometricAvailability.Unavailable -> {
+                biometricScanning = false
+                localError = status.reason
+            }
+        }
+    }
 
     val activeTargetLength = when (stage) {
         PinStage.VERIFY_CURRENT, PinStage.VERIFY -> configuredPinLength
@@ -408,29 +462,48 @@ fun PinScreen(
                 }
             }
 
-            // Custom numeric keypad
-            SecurePinKeypad(
-                onDigitPress = { digit ->
-                    if (enteredDigits.length < activeTargetLength && !isProcessing) {
-                        localError = null
-                        onClearFeedback()
-                        enteredDigits += digit
-                        if (enteredDigits.length == activeTargetLength) {
-                            submitCurrent()
+            // Custom numeric keypad + optional optical in-display fingerprint sensor
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                SecurePinKeypad(
+                    onDigitPress = { digit ->
+                        if (enteredDigits.length < activeTargetLength && !isProcessing) {
+                            localError = null
+                            onClearFeedback()
+                            enteredDigits += digit
+                            if (enteredDigits.length == activeTargetLength) {
+                                submitCurrent()
+                            }
                         }
-                    }
-                },
-                onBackspace = {
-                    if (enteredDigits.isNotEmpty() && !isProcessing) {
-                        enteredDigits = enteredDigits.dropLast(1)
-                    }
-                },
-                onSubmit = { submitCurrent() },
-                submitEnabled = enteredDigits.length == activeTargetLength,
-                hapticsEnabled = hapticsEnabled,
-                enabled = !isProcessing && !isLocked,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
+                    },
+                    onBackspace = {
+                        if (enteredDigits.isNotEmpty() && !isProcessing) {
+                            enteredDigits = enteredDigits.dropLast(1)
+                        }
+                    },
+                    onSubmit = { submitCurrent() },
+                    submitEnabled = enteredDigits.length == activeTargetLength,
+                    hapticsEnabled = hapticsEnabled,
+                    enabled = !isProcessing && !isLocked
+                )
+
+                if (showInDisplaySensor) {
+                    InDisplayFingerprintPad(
+                        onTapSensor = triggerBiometric,
+                        size = 64.dp,
+                        scanning = biometricScanning,
+                        verified = biometricVerified,
+                        label = if (biometricVerified) "Verified" else if (biometricScanning) "Scanning..." else "Touch in-display sensor",
+                        hapticsEnabled = hapticsEnabled,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 6.dp)
+                    )
+                } else {
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
         }
     }
 }

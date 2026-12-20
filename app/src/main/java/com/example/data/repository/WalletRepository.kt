@@ -119,6 +119,7 @@ class WalletRepository(
     suspend fun setAppLockEnabled(enabled: Boolean) = prefs.setAppLockEnabled(enabled)
     suspend fun setAlertsEnabled(enabled: Boolean) = prefs.setAlertsEnabled(enabled)
     suspend fun setHapticsEnabled(enabled: Boolean) = prefs.setHapticsEnabled(enabled)
+    suspend fun setBiometricEnabled(enabled: Boolean) = prefs.setBiometricEnabled(enabled)
 
     suspend fun addSimulatedMoney(amountPaise: Long, note: String): Result<TransactionEntity> =
         withContext(Dispatchers.IO) {

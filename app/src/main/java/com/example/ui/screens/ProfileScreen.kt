@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -62,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,6 +71,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.security.BiometricAvailability
+import com.example.security.BiometricHelper
+import com.example.security.BiometricHelper.findFragmentActivity
+import com.example.ui.components.InDisplayFingerprintPad
 import com.example.ui.components.TestModePill
 import com.example.ui.components.famTextFieldColors
 import com.example.ui.theme.CardBorder
@@ -93,6 +99,7 @@ fun ProfileScreen(
     onSetupOrChangePin: () -> Unit,
     onRemovePin: () -> Unit,
     onToggleAppLock: (Boolean) -> Unit,
+    onToggleBiometric: (Boolean) -> Unit = {},
     onToggleHideBalance: (Boolean) -> Unit,
     onToggleAlerts: (Boolean) -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
@@ -102,11 +109,16 @@ fun ProfileScreen(
     modifier: Modifier = Modifier
 ) {
     if (onBack != null) BackHandler(onBack = onBack)
+    val context = LocalContext.current
     val profile = uiState.profile ?: return
     var showEditDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
+    var showFingerprintSheet by remember { mutableStateOf(false) }
+    var fpStatusMessage by remember { mutableStateOf<String?>(null) }
+    var fpScanning by remember { mutableStateOf(false) }
+    var fpVerified by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -224,10 +236,32 @@ fun ProfileScreen(
                 ProfileSwitchRow(
                     icon = Icons.Rounded.Lock,
                     title = "App Lock on Launch",
-                    subtitle = "Require PIN when opening FamApp",
+                    subtitle = "Require PIN or fingerprint when opening FamApp",
                     checked = uiState.preferences.appLockEnabled,
                     onCheckedChange = onToggleAppLock,
                     testTag = "profile_applock_switch"
+                )
+                HorizontalDivider(color = CardBorder)
+                ProfileSwitchRow(
+                    icon = Icons.Rounded.Fingerprint,
+                    title = "In-Display Fingerprint",
+                    subtitle = "Use device biometric sensor on lock & PIN screen",
+                    checked = uiState.preferences.biometricEnabled,
+                    onCheckedChange = onToggleBiometric,
+                    testTag = "profile_biometric_switch"
+                )
+                HorizontalDivider(color = CardBorder)
+                ProfileNavRow(
+                    icon = Icons.Rounded.Fingerprint,
+                    title = "Test Fingerprint Sensor",
+                    subtitle = "Open optical under-display scanner",
+                    onClick = {
+                        fpStatusMessage = null
+                        fpVerified = false
+                        fpScanning = false
+                        showFingerprintSheet = true
+                    },
+                    testTag = "profile_test_fingerprint_row"
                 )
                 HorizontalDivider(color = CardBorder)
                 ProfileSwitchRow(
@@ -391,6 +425,90 @@ fun ProfileScreen(
                     onClick = { showInfoDialog = false },
                     colors = ButtonDefaults.buttonColors(containerColor = EmberOrange)
                 ) { Text("Got it") }
+            }
+        )
+    }
+
+    if (showFingerprintSheet) {
+        AlertDialog(
+            onDismissRequest = { showFingerprintSheet = false },
+            containerColor = ObsidianBg,
+            titleContentColor = PureWhite,
+            textContentColor = SilverSecondary,
+            title = {
+                Text(
+                    text = "In-Display Fingerprint",
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Touch the glowing optical sensor below to verify using your device biometrics.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SilverSecondary
+                    )
+                    InDisplayFingerprintPad(
+                        onTapSensor = {
+                            fpStatusMessage = null
+                            when (val status = BiometricHelper.checkAvailability(context)) {
+                                BiometricAvailability.Ready -> {
+                                    val activity = context.findFragmentActivity()
+                                    if (activity == null) {
+                                        fpStatusMessage = "Unable to open biometric prompt on this device."
+                                    } else {
+                                        fpScanning = true
+                                        BiometricHelper.launchPrompt(
+                                            activity = activity,
+                                            title = "Verify Fingerprint",
+                                            subtitle = "Touch your fingerprint sensor to test FamApp lock",
+                                            negativeButtonText = "Cancel",
+                                            onSuccess = {
+                                                fpScanning = false
+                                                fpVerified = true
+                                                fpStatusMessage = "Fingerprint verified successfully."
+                                            },
+                                            onError = { err ->
+                                                fpScanning = false
+                                                fpStatusMessage = err
+                                            }
+                                        )
+                                    }
+                                }
+                                is BiometricAvailability.Unavailable -> {
+                                    fpScanning = false
+                                    fpStatusMessage = status.reason
+                                }
+                            }
+                        },
+                        size = 86.dp,
+                        scanning = fpScanning,
+                        verified = fpVerified,
+                        label = when {
+                            fpVerified -> "Verified"
+                            fpScanning -> "Scanning..."
+                            else -> "Tap optical sensor"
+                        },
+                        hapticsEnabled = uiState.preferences.hapticsEnabled
+                    )
+                    if (fpStatusMessage != null) {
+                        Text(
+                            text = fpStatusMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (fpVerified) com.example.ui.theme.StatusSuccess else EmberOrange
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showFingerprintSheet = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = EmberOrange)
+                ) { Text("Close") }
             }
         )
     }

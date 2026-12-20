@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.TransactionEntity
+import com.example.ui.components.CompactSponsorsStrip
 import com.example.ui.components.bounceClickable
 import com.example.ui.components.isCredit
 import com.example.ui.theme.AmberGlow
@@ -713,6 +714,8 @@ fun PaymentResultScreen(
                         .testTag("result_deal_style_card")
                 )
             }
+
+            CompactSponsorsStrip()
 
             Spacer(Modifier.height(4.dp))
 

@@ -228,6 +228,12 @@ class WalletViewModel(
 
     fun setAlertsEnabled(enabled: Boolean) = viewModelScope.launch { repository.setAlertsEnabled(enabled) }
     fun setHapticsEnabled(enabled: Boolean) = viewModelScope.launch { repository.setHapticsEnabled(enabled) }
+    fun setBiometricEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.setBiometricEnabled(enabled)
+        ephemeral.update {
+            it.copy(infoMessage = if (enabled) "In-display fingerprint enabled" else "Fingerprint disabled")
+        }
+    }
 
     fun setAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
