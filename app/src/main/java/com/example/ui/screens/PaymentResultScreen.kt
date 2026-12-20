@@ -3,8 +3,13 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -45,6 +50,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
@@ -112,6 +118,7 @@ fun PaymentResultScreen(
     onPayAgain: () -> Unit,
     onExploreRewards: () -> Unit,
     onExploreTips: () -> Unit,
+    onViewReceiptDetails: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onDismiss)
@@ -129,7 +136,7 @@ fun PaymentResultScreen(
     var codeCopied by remember { mutableStateOf(false) }
 
     var revealBalance by remember { mutableStateOf(false) }
-    var animateIn by remember { mutableStateOf(false) }
+    var animateIn by remember(transaction.id) { mutableStateOf(false) }
 
     LaunchedEffect(transaction.id) {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -137,7 +144,7 @@ fun PaymentResultScreen(
     }
 
     val badgeScale by animateFloatAsState(
-        targetValue = if (animateIn) 1f else 0.5f,
+        targetValue = if (animateIn) 1f else 0.45f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -145,12 +152,47 @@ fun PaymentResultScreen(
         label = "result_badge_scale"
     )
     val bubbleScale by animateFloatAsState(
-        targetValue = if (animateIn) 1f else 0.88f,
+        targetValue = if (animateIn) 1f else 0.86f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessLow
         ),
         label = "result_bubble_scale"
+    )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (animateIn) 1f else 0f,
+        animationSpec = tween(durationMillis = 420, delayMillis = 120, easing = FastOutSlowInEasing),
+        label = "result_content_alpha"
+    )
+    val contentSlideY by animateFloatAsState(
+        targetValue = if (animateIn) 0f else 36f,
+        animationSpec = tween(durationMillis = 460, delayMillis = 100, easing = FastOutSlowInEasing),
+        label = "result_content_slide"
+    )
+    val animatedPaise by animateFloatAsState(
+        targetValue = if (animateIn) transaction.amountPaise.toFloat() else 0f,
+        animationSpec = tween(durationMillis = 540, easing = FastOutSlowInEasing),
+        label = "result_amount_countup"
+    )
+
+    val haloTransition = rememberInfiniteTransition(label = "result_halo")
+    val pulseRadius by haloTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.48f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse_radius"
+    )
+    val pulseAlpha by haloTransition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulse_alpha"
     )
 
     val shareSummary: () -> Unit = {
@@ -259,39 +301,67 @@ fun PaymentResultScreen(
                         }
                     }
 
-                    IconButton(
-                        onClick = shareSummary,
-                        modifier = Modifier.testTag("result_share_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = "Share test summary",
-                            tint = PureWhite
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onViewReceiptDetails,
+                            modifier = Modifier.testTag("result_details_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ReceiptLong,
+                                contentDescription = "View full receipt details",
+                                tint = PureWhite
+                            )
+                        }
+                        IconButton(
+                            onClick = shareSummary,
+                            modifier = Modifier.testTag("result_share_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Share test summary",
+                                tint = PureWhite
+                            )
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(14.dp))
 
-                // Animated success check halo
+                // Animated success check halo with expanding emerald ripple ring
                 Box(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            scaleX = badgeScale
-                            scaleY = badgeScale
-                        }
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(EmeraldCheckTint.copy(alpha = 0.16f))
-                        .border(1.5.dp, EmeraldCheckTint.copy(alpha = 0.55f), CircleShape),
+                    modifier = Modifier.size(84.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = if (credit) "Test funds recorded" else "Test transfer recorded",
-                        tint = EmeraldCheckTint,
-                        modifier = Modifier.size(36.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .graphicsLayer {
+                                scaleX = pulseRadius
+                                scaleY = pulseRadius
+                                alpha = pulseAlpha
+                            }
+                            .clip(CircleShape)
+                            .border(2.dp, EmeraldCheckTint, CircleShape)
                     )
+                    Box(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = badgeScale
+                                scaleY = badgeScale
+                            }
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(EmeraldCheckTint.copy(alpha = 0.16f))
+                            .border(1.5.dp, EmeraldCheckTint.copy(alpha = 0.6f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = if (credit) "Test funds recorded" else "Test transfer recorded",
+                            tint = EmeraldCheckTint,
+                            modifier = Modifier.size(36.dp)
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -336,7 +406,7 @@ fun PaymentResultScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "₹ ${Formatters.formatRupeesPlain(transaction.amountPaise)}",
+                                text = "₹ ${Formatters.formatRupeesPlain(animatedPaise.toLong())}",
                                 style = MaterialTheme.typography.displayMedium.copy(
                                     fontFamily = SpaceGroteskFamily,
                                     fontWeight = FontWeight.Bold,
@@ -531,6 +601,10 @@ fun PaymentResultScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = contentAlpha
+                    translationY = contentSlideY
+                }
                 .background(ObsidianBg)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

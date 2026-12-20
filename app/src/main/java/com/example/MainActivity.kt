@@ -256,7 +256,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         uiState = uiState,
                         onSearchChange = { viewModel.updateSearchQuery(it) },
                         onFilterChange = { viewModel.setHistoryFilter(it) },
-                        onTransactionClick = { viewModel.selectTransaction(it) },
+                        onTransactionClick = { viewModel.openTransactionResult(it) },
                         onBack = { route = AppRoute.Main }
                     )
                 }
@@ -355,7 +355,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                                         onToggleVisibility = { viewModel.toggleBalanceVisibility() },
                                         onUpdateWeeklyBudget = { viewModel.updateWeeklyBudget(it) },
                                         onSeeAllHistory = { route = AppRoute.History },
-                                        onTransactionClick = { viewModel.selectTransaction(it) }
+                                        onTransactionClick = { viewModel.openTransactionResult(it) }
                                     )
                                 }
 
@@ -375,7 +375,8 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                                         onOpenKeeperClick = { activeTab = MainTab.KEEPER },
                                         onCopyHandleClick = ::copyHandle,
                                         onEditNameClick = { showEditNameSheet = true },
-                                        onOpenRewardsClick = { activeTab = MainTab.REWARDS }
+                                        onOpenRewardsClick = { activeTab = MainTab.REWARDS },
+                                        onContactClick = { contact -> route = AppRoute.SendAmount(contact) }
                                     )
                                 }
 
@@ -525,6 +526,9 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                     viewModel.clearCompletedTransaction()
                     activeTab = MainTab.SPENDS
                     route = AppRoute.Main
+                },
+                onViewReceiptDetails = {
+                    viewModel.selectTransaction(tx)
                 }
             )
         }

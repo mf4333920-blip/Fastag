@@ -1,17 +1,28 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,18 +77,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -89,6 +106,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.local.ContactEntity
 import com.example.ui.components.SimulatedBanner
 import com.example.ui.components.SponsorsCarouselSection
 import com.example.ui.components.TapToScanStampCard
@@ -106,6 +124,7 @@ import com.example.ui.theme.SpaceGroteskFamily
 import com.example.ui.theme.StatusError
 import com.example.util.Formatters
 import com.example.viewmodel.WalletUiState
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeScreen(
@@ -124,63 +143,91 @@ fun HomeScreen(
     onCopyHandleClick: () -> Unit = {},
     onEditNameClick: () -> Unit = {},
     onOpenRewardsClick: () -> Unit = onGiftCardClick,
+    onContactClick: (ContactEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val profile = uiState.profile ?: return
     val shortName = profile.fullName.substringBefore(" ").ifBlank { "Faizan" }
+
+    // Staggered realistic entrance animation
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    // Rolling search hint just like real FamApp
+    val searchPrompts = remember { listOf("Pay any number", "Pay friends", "Search contacts") }
+    var promptIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2800)
+            promptIndex = (promptIndex + 1) % searchPrompts.size
+        }
+    }
+
+    val ambientTransition = rememberInfiniteTransition(label = "home_ambient")
+    val carFloatY by ambientTransition.animateFloat(
+        initialValue = -3f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "car_float_y"
+    )
+    val sheenOffset by ambientTransition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, delayMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "card_sheen"
+    )
+    val badgePulse by ambientTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "badge_pulse"
+    )
+    val marqueeFraction by ambientTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 11000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ribbon_marquee"
+    )
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianBg)
     ) {
-        // Cohesive obsidian dot-grid + subtle radial ember-orange glow backdrop
-        Canvas(
+        // Photorealistic golden-hour palm-tree city boulevard backdrop matching reference
+        Image(
+            painter = painterResource(id = R.drawable.img_home_sunset_city_1797771821311),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(392.dp)
+                .height(418.dp)
                 .align(Alignment.TopCenter)
-        ) {
-            drawRect(
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to EmberOrange.copy(alpha = 0.22f),
-                        0.46f to Color(0xFF211106),
-                        0.82f to Color(0xFF0C0A09),
-                        1.0f to ObsidianBg
-                    ),
-                    center = Offset(size.width * 0.5f, size.height * 0.52f),
-                    radius = size.width * 0.78f
-                )
-            )
-            val step = 22.dp.toPx()
-            val dotRadius = 1.15.dp.toPx()
-            var y = 16.dp.toPx()
-            while (y < size.height - 20.dp.toPx()) {
-                val verticalFade = (1f - (y / size.height)).coerceIn(0f, 1f)
-                var x = 14.dp.toPx()
-                while (x < size.width - 10.dp.toPx()) {
-                    drawCircle(
-                        color = Color(0xFFFFFFFF).copy(alpha = 0.055f * verticalFade),
-                        radius = dotRadius,
-                        center = Offset(x, y)
-                    )
-                    x += step
-                }
-                y += step
-            }
-        }
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(396.dp)
+                .height(428.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0x66080808),
-                            0.25f to Color.Transparent,
-                            0.74f to Color(0x33080808),
+                            0.0f to Color(0x99080808),
+                            0.18f to Color(0x28080808),
+                            0.55f to Color(0x44080808),
+                            0.84f to Color(0xD8080808),
                             1.0f to ObsidianBg
                         )
                     )
@@ -215,10 +262,10 @@ fun HomeScreen(
 
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xEE18181A),
+                    color = Color(0x99262321),
                     border = BorderStroke(
                         1.dp,
-                        Brush.verticalGradient(listOf(Color(0xFF3A3A3E), Color(0xFF202024)))
+                        Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x22FFFFFF)))
                     ),
                     shadowElevation = 6.dp,
                     modifier = Modifier
@@ -235,24 +282,35 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Rounded.Search,
                             contentDescription = "Search contacts",
-                            tint = SilverSecondary,
+                            tint = PureWhite.copy(alpha = 0.9f),
                             modifier = Modifier.size(20.dp)
                         )
-                        Text(
-                            text = "Pay any number",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = SilverSecondary
-                        )
+                        AnimatedContent(
+                            targetState = searchPrompts[promptIndex],
+                            transitionSpec = {
+                                (fadeIn(tween(260)) + slideInVertically { it / 2 }) togetherWith
+                                    (fadeOut(tween(200)) + slideOutVertically { -it / 2 })
+                            },
+                            label = "home_search_hint"
+                        ) { hint ->
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                                color = PureWhite.copy(alpha = 0.85f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
 
                 Box {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xEE18181A),
+                        color = Color(0x99262321),
                         border = BorderStroke(
                             1.dp,
-                            Brush.verticalGradient(listOf(Color(0xFF3A3A3E), Color(0xFF202024)))
+                            Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x22FFFFFF)))
                         ),
                         shadowElevation = 6.dp,
                         modifier = Modifier
@@ -269,12 +327,16 @@ fun HomeScreen(
                             )
                         }
                     }
-                    // Unread/activity count badge matching reference
+                    // Pulsing activity count badge in Ember Orange
                     if (uiState.contacts.isNotEmpty()) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .offset(x = 4.dp, y = (-4).dp)
+                                .graphicsLayer {
+                                    scaleX = badgePulse
+                                    scaleY = badgePulse
+                                }
                                 .clip(CircleShape)
                                 .background(EmberOrange)
                                 .border(1.dp, ObsidianBg, CircleShape)
@@ -294,208 +356,156 @@ fun HomeScreen(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
 
-            // Themed Obsidian & Ember-Orange "SCAN & PAY" Interactive Hero + Editable Name Badge
-            val scanTransition = rememberInfiniteTransition(label = "home_qr_laser")
-            val laserFraction by scanTransition.animateFloat(
-                initialValue = 0.14f,
-                targetValue = 0.86f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2200, easing = LinearEasing),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "laser_y"
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(238.dp)
+            // Iconic Orange Muscle Car "scan and pay" Hero Card (matching reference screenshot)
+            AnimatedVisibility(
+                visible = entered,
+                enter = fadeIn(tween(420)) + slideInVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+                    initialOffsetY = { it / 6 }
+                )
             ) {
-                // Dark-glass Scan & Pay centerpiece card with ember viewfinder brackets & animated laser
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color(0xFF141210),
-                    border = BorderStroke(
-                        1.2.dp,
-                        Brush.verticalGradient(
-                            listOf(
-                                EmberOrange.copy(alpha = 0.65f),
-                                Color(0xFF2E221A),
-                                EmberOrange.copy(alpha = 0.35f)
-                            )
-                        )
-                    ),
-                    shadowElevation = 18.dp,
+                Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(width = 248.dp, height = 204.dp)
-                        .bounceClickable(scaleDown = 0.96f, onClick = onScanQrClick)
-                        .testTag("home_corkboard_scan_card")
+                        .fillMaxWidth()
+                        .height(266.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.radialGradient(
-                                    colorStops = arrayOf(
-                                        0.0f to EmberOrange.copy(alpha = 0.18f),
-                                        0.68f to Color(0xFF161311),
-                                        1.0f to Color(0xFF0E0D0C)
-                                    )
+                    Surface(
+                        shape = RoundedCornerShape(28.dp),
+                        color = Color(0xFF141210),
+                        border = BorderStroke(
+                            1.2.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0x55FFFFFF),
+                                    EmberOrange.copy(alpha = 0.45f),
+                                    Color(0x33FFFFFF)
                                 )
                             )
+                        ),
+                        shadowElevation = 22.dp,
+                        modifier = Modifier
+                            .graphicsLayer {
+                                translationY = carFloatY.dp.toPx()
+                            }
+                            .size(width = 248.dp, height = 250.dp)
+                            .bounceClickable(scaleDown = 0.95f, onClick = onScanQrClick)
+                            .testTag("home_corkboard_scan_card")
                     ) {
-                        // Corner viewfinder brackets + soft scanning laser line
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val pad = 16.dp.toPx()
-                            val arm = 24.dp.toPx()
-                            val stroke = 3.2.dp.toPx()
-                            val bracketColor = EmberOrange
-
-                            // Top-left
-                            drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                            // Top-right
-                            drawLine(bracketColor, Offset(size.width - pad - arm, pad), Offset(size.width - pad, pad), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad, pad + arm), strokeWidth = stroke, cap = StrokeCap.Round)
-                            // Bottom-left
-                            drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad + arm, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(bracketColor, Offset(pad, size.height - pad - arm), Offset(pad, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
-                            // Bottom-right
-                            drawLine(bracketColor, Offset(size.width - pad - arm, size.height - pad), Offset(size.width - pad, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(bracketColor, Offset(size.width - pad, size.height - pad - arm), Offset(size.width - pad, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
-
-                            // Animated ember laser line across scanner frame
-                            val lineY = size.height * laserFraction
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        EmberOrange.copy(alpha = 0.55f),
-                                        Color(0xFFFFB26B),
-                                        EmberOrange.copy(alpha = 0.55f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                start = Offset(pad + 6.dp.toPx(), lineY),
-                                end = Offset(size.width - pad - 6.dp.toPx(), lineY),
-                                strokeWidth = 2.dp.toPx(),
-                                cap = StrokeCap.Round
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // Photorealistic ember-orange classic muscle car + dark halftone QR pattern
+                            Image(
+                                painter = painterResource(id = R.drawable.img_home_scan_car_1797771821411),
+                                contentDescription = "Scan and pay",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-                        }
 
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 20.dp, vertical = 18.dp)
-                        ) {
+                            // Subtle top-left dark readability scrim for bold headline
                             Box(
                                 modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(EmberOrange.copy(alpha = 0.16f))
-                                    .border(1.dp, EmberOrange.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.QrCodeScanner,
-                                    contentDescription = "Scan any QR code",
-                                    tint = EmberOrange,
-                                    modifier = Modifier.size(30.dp)
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.linearGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to Color(0xAA080808),
+                                                0.48f to Color(0x28080808),
+                                                1.0f to Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+
+                            // Animated diagonal glossy sheen sweeping across card
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val bandX = size.width * sheenOffset
+                                drawLine(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color.White.copy(alpha = 0.14f),
+                                            Color.Transparent
+                                        ),
+                                        start = Offset(bandX - 60f, 0f),
+                                        end = Offset(bandX + 60f, size.height)
+                                    ),
+                                    start = Offset(bandX, 0f),
+                                    end = Offset(bandX - size.width * 0.42f, size.height),
+                                    strokeWidth = 78.dp.toPx()
                                 )
                             }
 
-                            Spacer(Modifier.height(12.dp))
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            // Crisp bold blocky "scan and pay" display typography matching reference
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .padding(start = 18.dp, top = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy((-6).dp)
                             ) {
                                 Text(
-                                    text = "SCAN &",
-                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                    text = "scan and",
+                                    style = MaterialTheme.typography.headlineLarge.copy(
                                         fontFamily = SpaceGroteskFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 23.sp,
-                                        letterSpacing = 0.9.sp
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 31.sp,
+                                        letterSpacing = (-0.8).sp,
+                                        shadow = Shadow(
+                                            color = Color(0xCC000000),
+                                            offset = Offset(0f, 3f),
+                                            blurRadius = 8f
+                                        )
                                     ),
                                     color = PureWhite
                                 )
                                 Text(
-                                    text = "PAY",
-                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                    text = "pay",
+                                    style = MaterialTheme.typography.headlineLarge.copy(
                                         fontFamily = SpaceGroteskFamily,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 23.sp,
-                                        letterSpacing = 1.1.sp
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 33.sp,
+                                        letterSpacing = (-0.8).sp,
+                                        shadow = Shadow(
+                                            color = Color(0xCC000000),
+                                            offset = Offset(0f, 3f),
+                                            blurRadius = 8f
+                                        )
                                     ),
-                                    color = EmberOrange
-                                )
-                            }
-
-                            Spacer(Modifier.height(8.dp))
-
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF1F1B18),
-                                border = BorderStroke(0.8.dp, EmberOrange.copy(alpha = 0.35f))
-                            ) {
-                                Text(
-                                    text = "Tap to open camera",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 0.3.sp
-                                    ),
-                                    color = SilverSecondary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    color = PureWhite
                                 )
                             }
                         }
                     }
-                }
 
-                // Cohesive Charcoal + Ember editable ID badge ("HELLO my ID is" -> tap to edit name!)
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF1C1815),
-                    shadowElevation = 10.dp,
-                    border = BorderStroke(1.2.dp, EmberOrange),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 4.dp, end = 6.dp)
-                        .rotate(4f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .bounceClickable(scaleDown = 0.93f, onClick = onEditNameClick)
-                        .testTag("home_name_tag_sticker")
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .background(EmberOrange)
-                                .padding(horizontal = 10.dp, vertical = 2.5.dp)
-                        ) {
-                            Text(
-                                text = "HELLO my ID is",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 7.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.5.sp
-                                ),
-                                color = ObsidianBg
-                            )
-                        }
+                    // Compact tappable editable ID badge tucked gracefully on top-right edge
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xEE1A1512),
+                        shadowElevation = 10.dp,
+                        border = BorderStroke(1.dp, EmberOrange),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 8.dp, end = 6.dp)
+                            .rotate(4f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .bounceClickable(scaleDown = 0.92f, onClick = onEditNameClick)
+                            .testTag("home_name_tag_sticker")
+                    ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(EmberOrange)
+                            )
                             Text(
                                 text = shortName,
-                                style = MaterialTheme.typography.titleSmall.copy(
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = SpaceGroteskFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontStyle = FontStyle.Italic
@@ -508,51 +518,9 @@ fun HomeScreen(
                                 imageVector = Icons.Rounded.Edit,
                                 contentDescription = "Edit your name",
                                 tint = EmberOrange,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(11.dp)
                             )
                         }
-                        Text(
-                            text = profile.walletHandle.take(14),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.sp),
-                            color = SilverSecondary,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
-                }
-
-                // Cohesive ember instant badge on bottom-left
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF1A1410),
-                    border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.65f)),
-                    shadowElevation = 8.dp,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 16.dp, bottom = 10.dp)
-                        .rotate(-4f)
-                        .bounceClickable(scaleDown = 0.94f, onClick = onScanQrClick)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = EmberOrange,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "INSTANT QR",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = SpaceGroteskFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 9.5.sp,
-                                letterSpacing = 0.4.sp
-                            ),
-                            color = PureWhite
-                        )
                     }
                 }
             }
@@ -680,7 +648,7 @@ fun HomeScreen(
 
             Spacer(Modifier.height(26.dp))
 
-            // Recommended horizontal quick strip matching video home feed
+            // Recommended horizontal quick strip matching reference screenshot: Invite & Earn + Contacts
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -695,13 +663,129 @@ fun HomeScreen(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    RecommendedIconTile("Invite", Icons.Rounded.PersonAdd, Color(0xFFFF8A00), onGiftCardClick)
-                    RecommendedIconTile("Games", Icons.Rounded.SportsEsports, Color(0xFF22C55E), onGiftCardClick)
-                    RecommendedIconTile("Savings", Icons.Rounded.Savings, Color(0xFFE5B84B), onOpenKeeperClick)
-                    RecommendedIconTile("Perks", Icons.Rounded.Star, EmberOrange, onGiftCardClick)
+                    // Amber/Ember Invite & Earn ticket matching reference card layout (no purple!)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .width(96.dp)
+                            .bounceClickable(scaleDown = 0.94f, onClick = onOpenRewardsClick)
+                            .testTag("home_invite_earn_card")
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFF1A1410),
+                            border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(62.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                // Subtle horizontal clothesline wire
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .align(Alignment.TopCenter)
+                                        .offset(y = 14.dp)
+                                        .background(Color(0x55FFFFFF))
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = EmberOrange,
+                                    shadowElevation = 6.dp,
+                                    modifier = Modifier.rotate(-3f)
+                                ) {
+                                    Text(
+                                        text = "earn ₹20",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = SpaceGroteskFamily,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 11.sp
+                                        ),
+                                        color = ObsidianBg,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Invite & Earn",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = PureWhite,
+                            maxLines = 1
+                        )
+                    }
+
+                    // Live horizontal contact avatars from Room DB
+                    uiState.contacts.take(6).forEachIndexed { idx, contact ->
+                        val avatarTint = when (idx % 3) {
+                            0 -> Color(0xFFFF6B00)
+                            1 -> Color(0xFFF5B942)
+                            else -> Color(0xFF22C55E)
+                        }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .width(72.dp)
+                                .bounceClickable(scaleDown = 0.92f) { onContactClick(contact) }
+                        ) {
+                            Box(modifier = Modifier.size(62.dp)) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF1A1918),
+                                    border = BorderStroke(1.dp, Color(0xFF33302E)),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = contact.initials.take(2).uppercase(),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = SpaceGroteskFamily,
+                                                fontWeight = FontWeight.ExtraBold
+                                            ),
+                                            color = avatarTint
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .align(Alignment.BottomEnd)
+                                        .clip(CircleShape)
+                                        .background(avatarTint)
+                                        .border(1.5.dp, ObsidianBg, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "₹",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = ObsidianBg
+                                    )
+                                }
+                            }
+                            Text(
+                                text = contact.name.substringBefore(" ").uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                color = PureWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
 
@@ -795,28 +879,49 @@ fun HomeScreen(
                     }
                 }
 
-                // Tilted ribbon banner matching Screenshot_20261220-173350_851c8af8.png
+                // Continuous smooth marquee tilted ribbon matching reference screenshot
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 6.dp)
                         .rotate(-1.8f)
+                        .clipToBounds()
                         .background(Color(0xFFD6E62E))
                         .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.CenterStart
                 ) {
-                    Text(
-                        text = "Top 1% club  •  FamApp Test Wallet  •  Win 5% coins  •  Top 1% club",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = SpaceGroteskFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.4.sp
-                        ),
-                        color = ObsidianBg,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    val tickerText = "Top 1% club  •  FamApp Test Wallet  •  Win 5% coins  •  You're in our top 1% club  •  "
+                    Row(
+                        modifier = Modifier
+                            .wrapContentWidth(unbounded = true)
+                            .graphicsLayer {
+                                translationX = -marqueeFraction * (size.width / 2f)
+                            }
+                    ) {
+                        Text(
+                            text = tickerText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = ObsidianBg,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = tickerText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = ObsidianBg,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 

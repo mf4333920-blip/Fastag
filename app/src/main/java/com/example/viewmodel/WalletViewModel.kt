@@ -214,6 +214,7 @@ class WalletViewModel(
     fun updateSearchQuery(query: String) = ephemeral.update { it.copy(searchQuery = query) }
     fun setHistoryFilter(filter: HistoryFilter) = ephemeral.update { it.copy(activeFilter = filter) }
     fun selectTransaction(tx: TransactionEntity?) = ephemeral.update { it.copy(selectedTransaction = tx) }
+    fun openTransactionResult(tx: TransactionEntity) = ephemeral.update { it.copy(completedTransaction = tx) }
     fun clearMessages() = ephemeral.update { it.copy(errorMessage = null, infoMessage = null) }
     fun clearCompletedTransaction() = ephemeral.update { it.copy(completedTransaction = null) }
     fun stagePendingPayment(payment: PendingPayment) = ephemeral.update { it.copy(pendingPayment = payment, errorMessage = null) }
