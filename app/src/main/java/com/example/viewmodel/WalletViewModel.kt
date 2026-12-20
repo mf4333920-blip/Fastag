@@ -404,6 +404,20 @@ class WalletViewModel(
         }
     }
 
+    fun updateDisplayName(
+        newName: String,
+        onResult: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
+        viewModelScope.launch {
+            repository.updateDisplayName(newName)
+                .onSuccess {
+                    ephemeral.update { it.copy(infoMessage = "Name updated to ${newName.trim()}") }
+                    onResult(true, null)
+                }
+                .onFailure { err -> onResult(false, err.message ?: "Could not update name") }
+        }
+    }
+
     fun signInLocal(fullName: String, email: String, onResult: (Boolean, String?) -> Unit) {
         viewModelScope.launch {
             repository.signInOrCreateLocalProfile(fullName, email)

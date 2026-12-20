@@ -70,6 +70,19 @@ class WalletRepository(
         }
     }
 
+    suspend fun updateDisplayName(newName: String): Result<UserProfileEntity> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val current = dao.getProfileOnce() ?: error("Profile unavailable")
+                val cleanName = newName.trim()
+                require(cleanName.length >= 2) { "Enter at least 2 characters." }
+                require(cleanName.length <= 32) { "Name must be 32 characters or fewer." }
+                val updated = current.copy(fullName = cleanName)
+                dao.updateProfile(updated)
+                updated
+            }
+        }
+
     suspend fun signInOrCreateLocalProfile(
         fullName: String,
         email: String

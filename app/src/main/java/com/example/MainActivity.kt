@@ -38,6 +38,7 @@ import com.example.data.local.PreferencesManager
 import com.example.data.local.TxType
 import com.example.data.repository.WalletRepository
 import com.example.ui.components.AddMoneySheet
+import com.example.ui.components.EditNameSheet
 import com.example.ui.components.FamAppBottomNavBar
 import com.example.ui.components.MainTab
 import com.example.ui.components.MyQrSheet
@@ -54,6 +55,7 @@ import com.example.ui.screens.PaymentResultScreen
 import com.example.ui.screens.PinScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QrScannerScreen
+import com.example.ui.screens.RechargeCodeScreen
 import com.example.ui.screens.RewardsScreen
 import com.example.ui.screens.SendAmountScreen
 import com.example.ui.screens.SpendsScreen
@@ -74,8 +76,9 @@ private sealed interface AppRoute {
     data object Welcome : AppRoute
     data object Main : AppRoute
     data object QrScanner : AppRoute
-    data object PayContacts : AppRoute
+    data class PayContacts(val startInSearchMode: Boolean = false) : AppRoute
     data class SendAmount(val receiver: ContactEntity) : AppRoute
+    data object RechargeCode : AppRoute
     data object History : AppRoute
     data object Profile : AppRoute
     data class Pin(val mode: PinMode, val returnTo: AppRoute = Main) : AppRoute
@@ -116,6 +119,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
     var initialSendContact by remember { mutableStateOf<ContactEntity?>(null) }
     var showMyQrSheet by remember { mutableStateOf(false) }
     var showBillsSheet by remember { mutableStateOf(false) }
+    var showEditNameSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.errorMessage, uiState.infoMessage) {
         val msg = uiState.errorMessage ?: uiState.infoMessage
@@ -206,12 +210,14 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                     )
                 }
 
-                AppRoute.PayContacts -> {
+                is AppRoute.PayContacts -> {
                     PayContactsScreen(
                         uiState = uiState,
+                        startInSearchMode = current.startInSearchMode,
                         onBack = { route = AppRoute.Main },
                         onHistoryClick = { route = AppRoute.History },
                         onProfileClick = { route = AppRoute.Profile },
+                        onEditNameClick = { showEditNameSheet = true },
                         onSelectContact = { contact ->
                             route = AppRoute.SendAmount(contact)
                         }
@@ -222,7 +228,25 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                     SendAmountScreen(
                         receiver = current.receiver,
                         availableBalancePaise = uiState.profile?.balancePaise ?: 0L,
-                        onBack = { route = AppRoute.PayContacts },
+                        onBack = { route = AppRoute.PayContacts() },
+                        onProceedToPin = { pendingPayment ->
+                            viewModel.stagePendingPayment(pendingPayment)
+                            startPinFlowForPayment()
+                        }
+                    )
+                }
+
+                AppRoute.RechargeCode -> {
+                    RechargeCodeScreen(
+                        availableBalancePaise = uiState.profile?.balancePaise ?: 0L,
+                        pastCodeTransactions = uiState.transactions.filter {
+                            it.sourceFormat == "PLAY_CODE_SIM" ||
+                                it.counterpartyHandle.contains("play", ignoreCase = true)
+                        },
+                        onBack = { route = AppRoute.Main },
+                        onCodeCopied = { code ->
+                            scope.launch { snackbarHostState.showSnackbar("Copied test code $code") }
+                        },
                         onProceedToPin = { pendingPayment ->
                             viewModel.stagePendingPayment(pendingPayment)
                             startPinFlowForPayment()
@@ -343,7 +367,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                                         onEditProfileClick = { route = AppRoute.Profile },
                                         onMonthlyRewindClick = { activeTab = MainTab.SPENDS },
                                         onViewHistoryClick = { route = AppRoute.History },
-                                        onManageContactsClick = { route = AppRoute.PayContacts },
+                                        onManageContactsClick = { route = AppRoute.PayContacts() },
                                         onManagePinClick = {
                                             val mode = if (uiState.hasPinConfigured) PinMode.CHANGE_PIN else PinMode.CREATE
                                             route = AppRoute.Pin(mode, AppRoute.Main)
@@ -366,16 +390,19 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                                     HomeScreen(
                                         uiState = uiState,
                                         onProfileClick = { route = AppRoute.Profile },
-                                        onPaySearchClick = { route = AppRoute.PayContacts },
+                                        onPaySearchClick = { route = AppRoute.PayContacts(startInSearchMode = true) },
+                                        onSendIconClick = { route = AppRoute.PayContacts(startInSearchMode = false) },
                                         onScanQrClick = { route = AppRoute.QrScanner },
                                         onYourQrClick = { showMyQrSheet = true },
                                         onCheckBalanceClick = { showCheckBalanceSheet = true },
                                         onHistoryClick = { route = AppRoute.History },
                                         onBillsClick = { showBillsSheet = true },
                                         onStudioClick = { route = AppRoute.Profile },
-                                        onGiftCardClick = { activeTab = MainTab.REWARDS },
+                                        onGiftCardClick = { route = AppRoute.RechargeCode },
                                         onOpenKeeperClick = { activeTab = MainTab.KEEPER },
-                                        onCopyHandleClick = ::copyHandle
+                                        onCopyHandleClick = ::copyHandle,
+                                        onEditNameClick = { showEditNameSheet = true },
+                                        onOpenRewardsClick = { activeTab = MainTab.REWARDS }
                                     )
                                 }
 
@@ -383,7 +410,8 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                                     RewardsScreen(
                                         uiState = uiState,
                                         onClaimReward = { id, coins -> viewModel.claimReward(id, coins) },
-                                        onScanQrClick = { route = AppRoute.QrScanner }
+                                        onScanQrClick = { route = AppRoute.QrScanner },
+                                        onOpenRechargeCode = { route = AppRoute.RechargeCode }
                                     )
                                 }
 
@@ -472,6 +500,16 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                 showBillsSheet = false
                 viewModel.stagePendingPayment(payment)
                 startPinFlowForPayment()
+            }
+        )
+    }
+
+    if (showEditNameSheet && uiState.profile != null) {
+        EditNameSheet(
+            currentName = uiState.profile!!.fullName,
+            onDismiss = { showEditNameSheet = false },
+            onSave = { newName, done ->
+                viewModel.updateDisplayName(newName, done)
             }
         )
     }

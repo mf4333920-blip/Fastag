@@ -285,7 +285,15 @@ fun AccountsScreen(
         // FamX Prepaid Card + Cashback Strip
         item {
             Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                FamXPrepaidCard(holderName = profile.fullName)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .bounceClickable(scaleDown = 0.98f, onClick = onEditProfileClick)
+                        .testTag("accounts_card_edit_name")
+                ) {
+                    FamXPrepaidCard(holderName = profile.fullName)
+                }
 
                 Surface(
                     shape = RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp),

@@ -36,12 +36,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -89,17 +91,28 @@ import com.example.viewmodel.WalletUiState
 @Composable
 fun PayContactsScreen(
     uiState: WalletUiState,
+    startInSearchMode: Boolean = false,
     onBack: () -> Unit,
     onHistoryClick: () -> Unit,
     onProfileClick: () -> Unit,
+    onEditNameClick: () -> Unit = {},
     onSelectContact: (ContactEntity) -> Unit
 ) {
     BackHandler(onBack = onBack)
 
     val clipboard = LocalClipboardManager.current
-    var searchMode by remember { mutableStateOf(false) }
+    var searchMode by remember(startInSearchMode) { mutableStateOf(startInSearchMode) }
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableIntStateOf(0) } // 0 = All, 1 = People, 2 = Merchants
+
+    val displayName = uiState.profile?.fullName
+        ?.substringBefore(" ")
+        ?.ifBlank { "Faizan" }
+        ?: "Faizan"
+    val fullName = uiState.profile?.fullName?.ifBlank { "Faizan" } ?: "Faizan"
+
+    val typedDigits = searchQuery.filter { it.isDigit() }
+    val isPhoneLookup = typedDigits.length >= 3 && !searchQuery.contains("@")
 
     val contacts = uiState.contacts
     val filteredContacts = contacts.filter { c ->
@@ -324,6 +337,121 @@ fun PayContactsScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(Icons.Rounded.ShoppingBag, contentDescription = "Merchants", tint = PureWhite, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Instant number lookup card -> resolves any typed phone number to editable name (default: Faizan)
+                if (isPhoneLookup) {
+                    item(key = "resolved_phone_lookup") {
+                        val resolvedContact = ContactEntity(
+                            handle = "$typedDigits@fam",
+                            name = displayName,
+                            subtitle = "+91 $typedDigits • Local test match",
+                            initials = Formatters.initialsFor(displayName),
+                            isMerchant = false
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFF1A140F),
+                            border = BorderStroke(1.2.dp, EmberOrange.copy(alpha = 0.65f)),
+                            shadowElevation = 8.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable { onSelectContact(resolvedContact) }
+                                .testTag("resolved_number_card")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(listOf(EmberOrange, Color(0xFFFFA53A)))
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = Formatters.initialsFor(displayName),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = ObsidianBg
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable(onClick = onEditNameClick)
+                                            .padding(vertical = 2.dp, horizontal = 2.dp)
+                                            .testTag("resolved_name_edit_trigger")
+                                    ) {
+                                        Text(
+                                            text = displayName,
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = PureWhite,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Verified,
+                                            contentDescription = "Verified match",
+                                            tint = Color(0xFF22C55E),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = "Edit name",
+                                            tint = EmberOrange,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "+91 $typedDigits • Tap name to edit",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SilverSecondary
+                                    )
+                                    Text(
+                                        text = "Profile: $fullName • Test handle",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmberOrange.copy(alpha = 0.85f)
+                                    )
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = EmberOrange
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Pay",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = PureWhite
+                                        )
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                                            contentDescription = "Send to $displayName",
+                                            tint = PureWhite,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -34,7 +34,9 @@ import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PersonAdd
@@ -62,14 +64,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -95,6 +101,7 @@ fun HomeScreen(
     uiState: WalletUiState,
     onProfileClick: () -> Unit,
     onPaySearchClick: () -> Unit,
+    onSendIconClick: () -> Unit = onPaySearchClick,
     onScanQrClick: () -> Unit,
     onYourQrClick: () -> Unit,
     onCheckBalanceClick: () -> Unit,
@@ -104,33 +111,41 @@ fun HomeScreen(
     onGiftCardClick: () -> Unit,
     onOpenKeeperClick: () -> Unit = {},
     onCopyHandleClick: () -> Unit = {},
+    onEditNameClick: () -> Unit = {},
+    onOpenRewardsClick: () -> Unit = onGiftCardClick,
     modifier: Modifier = Modifier
 ) {
     val profile = uiState.profile ?: return
+    val shortName = profile.fullName.substringBefore(" ").ifBlank { "Faizan" }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianBg)
     ) {
-        // Photorealistic moody embossed banknote backdrop with seamless dark edges
+        // Photorealistic dark pegboard desk hero backdrop
         Image(
-            painter = painterResource(id = R.drawable.img_home_backdrop_1797750877201),
+            painter = painterResource(id = R.drawable.img_home_corkboard_bg_1797768418712),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            alpha = 0.85f,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(378.dp)
+                .align(Alignment.TopCenter)
         )
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .height(390.dp)
+                .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0x88080808),
-                            Color(0x11080808),
-                            Color(0x66080808),
-                            ObsidianBg
+                        colorStops = arrayOf(
+                            0.0f to Color(0xBB080808),
+                            0.22f to Color(0x18080808),
+                            0.68f to Color(0x33080808),
+                            0.94f to Color(0xDD080808),
+                            1.0f to ObsidianBg
                         )
                     )
                 )
@@ -195,36 +210,200 @@ fun HomeScreen(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xEE18181A),
-                    border = BorderStroke(
-                        1.dp,
-                        Brush.verticalGradient(listOf(Color(0xFF3A3A3E), Color(0xFF202024)))
-                    ),
-                    shadowElevation = 6.dp,
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xEE18181A),
+                        border = BorderStroke(
+                            1.dp,
+                            Brush.verticalGradient(listOf(Color(0xFF3A3A3E), Color(0xFF202024)))
+                        ),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .bounceClickable(scaleDown = 0.92f, onClick = onSendIconClick)
+                            .testTag("home_send_icon_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = "Send money",
+                                tint = PureWhite,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    // Unread/activity count badge matching reference
+                    if (uiState.contacts.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 4.dp, y = (-4).dp)
+                                .clip(CircleShape)
+                                .background(EmberOrange)
+                                .border(1.dp, ObsidianBg, CircleShape)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${uiState.transactions.size.coerceAtLeast(uiState.contacts.size)}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = ObsidianBg
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            // Corkboard Sticky-Note "SCAN & PAY" Interactive Hero + Editable Name Tag Sticker
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(238.dp)
+            ) {
+                // Tappable Scan & Pay area centered right over the yellow lined sticky note
+                Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .bounceClickable(scaleDown = 0.92f, onClick = onPaySearchClick)
-                        .testTag("home_send_icon_button")
+                        .align(Alignment.Center)
+                        .size(width = 216.dp, height = 186.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .bounceClickable(scaleDown = 0.96f, onClick = onScanQrClick)
+                        .testTag("home_corkboard_scan_card"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .rotate(-4f)
+                            .padding(top = 18.dp)
+                    ) {
+                        Text(
+                            text = "SCAN &",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 27.sp,
+                                letterSpacing = 0.8.sp
+                            ),
+                            color = Color(0xFF1A1610)
+                        )
+                        Text(
+                            text = "PAY",
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 31.sp,
+                                letterSpacing = 1.4.sp
+                            ),
+                            color = Color(0xFF1A1610)
+                        )
+                    }
+                }
+
+                // Pinned Name Sticker Tag ("HELLO my ID is" -> tap to edit name!)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFAF3E6),
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(1.2.dp, EmberOrange),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 10.dp)
+                        .rotate(6f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .bounceClickable(scaleDown = 0.93f, onClick = onEditNameClick)
+                        .testTag("home_name_tag_sticker")
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .background(EmberOrange)
+                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "HELLO my ID is",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 7.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.5.sp
+                                ),
+                                color = PureWhite
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = shortName,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = SpaceGroteskFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontStyle = FontStyle.Italic
+                                ),
+                                color = ObsidianBg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = "Edit your name",
+                                tint = EmberOrange,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = profile.walletHandle.take(14),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.sp),
+                            color = Color(0xFF554A3D),
+                            modifier = Modifier.padding(bottom = 3.dp)
+                        )
+                    }
+                }
+
+                // Taped "NEW 🔥" mini dark stamp on bottom-left matching reference
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xEE181412),
+                    border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.6f)),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 26.dp, bottom = 14.dp)
+                        .rotate(-6f)
+                        .bounceClickable(scaleDown = 0.94f, onClick = onScanQrClick)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "NEW",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = PureWhite
+                        )
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send money",
-                            tint = PureWhite,
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Rounded.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = EmberOrange,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(34.dp))
-
-            // Hero Vintage Stamp "tap to scan" centerpiece
-            TapToScanStampCard(onClick = onScanQrClick)
-
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Action row: Your QR | Check Balance | History
             Row(
@@ -337,7 +516,7 @@ fun HomeScreen(
 
                 ServicePillWithBadge(
                     badge = "Get 2x Coins",
-                    label = "Gift Card",
+                    label = "Play Code",
                     icon = Icons.Rounded.CardGiftcard,
                     onClick = onGiftCardClick,
                     testTag = "home_giftcard_pill",
@@ -374,61 +553,116 @@ fun HomeScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Cashback Promo Banner (strictly black/amber theme)
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, Color(0xFF473718)),
-                shadowElevation = 10.dp,
+            // Photorealistic Briefcase Cashback Banner + Tilted Amber Ticker Ribbon
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bounceClickable(scaleDown = 0.97f, onClick = onGiftCardClick)
+                    .height(148.dp)
+                    .bounceClickable(scaleDown = 0.97f, onClick = onOpenRewardsClick)
                     .testTag("home_cashback_banner")
             ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(1.dp, Color(0xFF473718)),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                        .align(Alignment.TopCenter)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_cashback_briefcase_1797768419148),
+                            contentDescription = "Cashback briefcase banner",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color(0xF00B0B0D),
+                                            0.52f to Color(0xB80E0D0B),
+                                            1.0f to Color(0x18000000)
+                                        )
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .fillMaxWidth(0.60f)
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Earn with",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = SpaceGroteskFamily,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = PureWhite
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(EmberOrange)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "FamCoins",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = ObsidianBg
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "5% test coins",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontFamily = SpaceGroteskFamily,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = Color(0xFFE5FF4D)
+                            )
+                            Text(
+                                text = "on simulated shopping spends",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PureWhite.copy(alpha = 0.86f)
+                            )
+                        }
+                    }
+                }
+
+                // Tilted ribbon banner matching Screenshot_20261220-173350_851c8af8.png
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(Color(0xFF1F190D), Color(0xFF2E220D), Color(0xFF18140C))
-                            )
-                        )
-                        .padding(horizontal = 18.dp, vertical = 16.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 6.dp)
+                        .rotate(-1.8f)
+                        .background(Color(0xFFD6E62E))
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Earn up to 5% test coins",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = SpaceGroteskFamily,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color(0xFFFFDF8E)
-                            )
-                            Text(
-                                text = "on simulated shopping & QR spends",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = SilverSecondary
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(listOf(Color(0xFFD99416), Color(0xFF8C5205)))
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Rounded.CardGiftcard, null, tint = ObsidianBg, modifier = Modifier.size(24.dp))
-                        }
-                    }
+                    Text(
+                        text = "Top 1% club  •  FamApp Test Wallet  •  Win 5% coins  •  Top 1% club",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = SpaceGroteskFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.4.sp
+                        ),
+                        color = ObsidianBg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
