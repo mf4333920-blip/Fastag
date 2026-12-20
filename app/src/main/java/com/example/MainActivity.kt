@@ -49,10 +49,10 @@ import com.example.ui.screens.AccountsScreen
 import com.example.ui.screens.CheckBalanceSheet
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.InDisplayFingerprintScreen
 import com.example.ui.screens.KeeperScreen
 import com.example.ui.screens.PayContactsScreen
 import com.example.ui.screens.PaymentResultScreen
-import com.example.ui.screens.PinScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QrScannerScreen
 import com.example.ui.screens.RechargeCodeScreen
@@ -67,7 +67,6 @@ import com.example.ui.theme.FamAppTheme
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.PureWhite
 import com.example.util.Formatters
-import com.example.viewmodel.PinMode
 import com.example.viewmodel.WalletViewModel
 import kotlinx.coroutines.launch
 
@@ -81,7 +80,7 @@ private sealed interface AppRoute {
     data object RechargeCode : AppRoute
     data object History : AppRoute
     data object Profile : AppRoute
-    data class Pin(val mode: PinMode, val returnTo: AppRoute = Main) : AppRoute
+    data class FingerprintAuth(val isPaymentMode: Boolean, val returnTo: AppRoute = Main) : AppRoute
 }
 
 class MainActivity : FragmentActivity() {
@@ -105,7 +104,6 @@ class MainActivity : FragmentActivity() {
 @Composable
 private fun FamAppRoot(viewModel: WalletViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val pinFeedback by viewModel.pinFeedback.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
@@ -129,9 +127,8 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
         }
     }
 
-    fun startPinFlowForPayment() {
-        val targetMode = if (uiState.hasPinConfigured) PinMode.VERIFY_FOR_PAYMENT else PinMode.CREATE
-        route = AppRoute.Pin(mode = targetMode, returnTo = AppRoute.Main)
+    fun startFingerprintForPayment() {
+        route = AppRoute.FingerprintAuth(isPaymentMode = true, returnTo = AppRoute.Main)
     }
 
     fun copyHandle() {
@@ -163,8 +160,8 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         onFinished = {
                             route = when {
                                 !uiState.preferences.isLoggedIn -> AppRoute.Welcome
-                                uiState.preferences.appLockEnabled && uiState.hasPinConfigured && !uiState.isUnlockedThisSession ->
-                                    AppRoute.Pin(PinMode.VERIFY_FOR_UNLOCK, AppRoute.Main)
+                                uiState.preferences.appLockEnabled && !uiState.isUnlockedThisSession ->
+                                    AppRoute.FingerprintAuth(isPaymentMode = false, returnTo = AppRoute.Main)
                                 else -> {
                                     activeTab = MainTab.HOME
                                     AppRoute.Main
@@ -179,8 +176,8 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         existingProfile = uiState.profile,
                         onContinueExisting = {
                             viewModel.continueExistingProfile()
-                            route = if (uiState.preferences.appLockEnabled && uiState.hasPinConfigured) {
-                                AppRoute.Pin(PinMode.VERIFY_FOR_UNLOCK, AppRoute.Main)
+                            route = if (uiState.preferences.appLockEnabled) {
+                                AppRoute.FingerprintAuth(isPaymentMode = false, returnTo = AppRoute.Main)
                             } else {
                                 activeTab = MainTab.HOME
                                 AppRoute.Main
@@ -205,7 +202,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         onBack = { route = AppRoute.Main },
                         onProceedToPin = { pendingPayment ->
                             viewModel.stagePendingPayment(pendingPayment)
-                            startPinFlowForPayment()
+                            startFingerprintForPayment()
                         }
                     )
                 }
@@ -231,7 +228,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         onBack = { route = AppRoute.PayContacts() },
                         onProceedToPin = { pendingPayment ->
                             viewModel.stagePendingPayment(pendingPayment)
-                            startPinFlowForPayment()
+                            startFingerprintForPayment()
                         }
                     )
                 }
@@ -249,7 +246,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                         },
                         onProceedToPin = { pendingPayment ->
                             viewModel.stagePendingPayment(pendingPayment)
-                            startPinFlowForPayment()
+                            startFingerprintForPayment()
                         }
                     )
                 }
@@ -272,10 +269,9 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                             viewModel.updateProfile(name, email, phone, handle, limitPaise, cb)
                         },
                         onSetupOrChangePin = {
-                            val mode = if (uiState.hasPinConfigured) PinMode.CHANGE_PIN else PinMode.CREATE
-                            route = AppRoute.Pin(mode, AppRoute.Profile)
+                            route = AppRoute.FingerprintAuth(isPaymentMode = false, returnTo = AppRoute.Profile)
                         },
-                        onRemovePin = { viewModel.removePin() },
+                        onRemovePin = {},
                         onToggleAppLock = { viewModel.setAppLockEnabled(it) },
                         onToggleBiometric = { viewModel.setBiometricEnabled(it) },
                         onToggleHideBalance = { viewModel.toggleBalanceVisibility() },
@@ -290,52 +286,28 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                     )
                 }
 
-                is AppRoute.Pin -> {
-                    PinScreen(
-                        mode = current.mode,
-                        configuredPinLength = uiState.configuredPinLength,
+                is AppRoute.FingerprintAuth -> {
+                    InDisplayFingerprintScreen(
+                        isPaymentMode = current.isPaymentMode,
                         pendingPayment = uiState.pendingPayment,
                         hapticsEnabled = uiState.preferences.hapticsEnabled,
-                        biometricEnabled = uiState.preferences.biometricEnabled,
                         isProcessing = uiState.isProcessingPayment,
-                        externalFeedback = pinFeedback,
-                        onClearFeedback = { viewModel.clearPinFeedback() },
-                        onSavePin = { pin, done ->
-                            viewModel.savePin(pin) { ok, err ->
-                                done(ok, err)
-                                if (ok) {
-                                    if (uiState.pendingPayment != null && current.mode == PinMode.CREATE) {
-                                        viewModel.completePendingPayment(
-                                            onSuccess = { route = AppRoute.Main },
-                                            onError = { route = AppRoute.Main }
-                                        )
-                                    } else {
-                                        route = current.returnTo
-                                    }
-                                }
+                        onAuthorized = {
+                            if (current.isPaymentMode) {
+                                viewModel.completePendingPayment(
+                                    onSuccess = {
+                                        activeTab = MainTab.HOME
+                                        route = AppRoute.Main
+                                    },
+                                    onError = { route = AppRoute.Main }
+                                )
+                            } else {
+                                viewModel.markUnlocked()
+                                route = current.returnTo
                             }
                         },
-                        onVerifyPin = { candidate, onOutcome ->
-                            viewModel.verifyPin(candidate, onOutcome)
-                        },
-                        onSwitchToChangePin = {
-                            route = AppRoute.Pin(PinMode.CHANGE_PIN, current.returnTo)
-                        },
-                        onPaymentAuthorized = {
-                            viewModel.completePendingPayment(
-                                onSuccess = {
-                                    activeTab = MainTab.HOME
-                                    route = AppRoute.Main
-                                },
-                                onError = { route = AppRoute.Main }
-                            )
-                        },
-                        onUnlockAuthorized = {
-                            viewModel.markUnlocked()
-                            route = AppRoute.Main
-                        },
                         onBack = {
-                            if (current.mode == PinMode.VERIFY_FOR_PAYMENT) {
+                            if (current.isPaymentMode) {
                                 viewModel.clearPendingPayment()
                             }
                             route = current.returnTo
@@ -371,8 +343,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                                         onViewHistoryClick = { route = AppRoute.History },
                                         onManageContactsClick = { route = AppRoute.PayContacts() },
                                         onManagePinClick = {
-                                            val mode = if (uiState.hasPinConfigured) PinMode.CHANGE_PIN else PinMode.CREATE
-                                            route = AppRoute.Pin(mode, AppRoute.Main)
+                                            route = AppRoute.FingerprintAuth(isPaymentMode = false, returnTo = AppRoute.Main)
                                         },
                                         onToggleAlerts = { viewModel.setAlertsEnabled(it) }
                                     )
@@ -479,7 +450,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
                 showSendMoneySheet = false
                 initialSendContact = null
                 viewModel.stagePendingPayment(payment)
-                startPinFlowForPayment()
+                startFingerprintForPayment()
             }
         )
     }
@@ -501,7 +472,7 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
             onSelectBill = { payment ->
                 showBillsSheet = false
                 viewModel.stagePendingPayment(payment)
-                startPinFlowForPayment()
+                startFingerprintForPayment()
             }
         )
     }

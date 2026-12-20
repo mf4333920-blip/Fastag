@@ -40,8 +40,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
@@ -70,10 +72,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -113,8 +117,16 @@ fun PaymentResultScreen(
     BackHandler(onBack = onDismiss)
 
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     val credit = transaction.isCredit()
+    val redeemCode = remember(transaction.id, transaction.note, transaction.sourceFormat) {
+        Formatters.extractRedeemCode(transaction.note)
+            ?: if (transaction.sourceFormat == "PLAY_CODE_SIM") {
+                "TEST-${transaction.referenceId.takeLast(4).padStart(4, '0')}-FAM1-TEST"
+            } else null
+    }
+    var codeCopied by remember { mutableStateOf(false) }
 
     var revealBalance by remember { mutableStateOf(false) }
     var animateIn by remember { mutableStateOf(false) }
@@ -367,7 +379,109 @@ fun PaymentResultScreen(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(Modifier.height(24.dp))
+                // Random simulated redeem code card when purchasing a game/play recharge code
+                if (redeemCode != null) {
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xEE14110B),
+                        border = BorderStroke(1.2.dp, AmberGlow.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("result_redeem_code_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CardGiftcard,
+                                    contentDescription = null,
+                                    tint = AmberGlow,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "SIMULATED TEST REDEEM CODE",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.8.sp
+                                    ),
+                                    color = AmberGlow
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF0A0907),
+                                border = BorderStroke(1.dp, Color(0xFF3A2D1A)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = redeemCode,
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.6.sp
+                                        ),
+                                        color = PureWhite,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (codeCopied) EmeraldCheckTint.copy(alpha = 0.2f) else EmberOrange,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .bounceClickable(scaleDown = 0.92f) {
+                                                clipboard.setText(AnnotatedString(redeemCode))
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                codeCopied = true
+                                            }
+                                            .testTag("result_copy_redeem_code_button")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (codeCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                                contentDescription = "Copy redeem code",
+                                                tint = if (codeCopied) EmeraldCheckTint else PureWhite,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = if (codeCopied) "Copied" else "Copy",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = if (codeCopied) EmeraldCheckTint else PureWhite
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "For UI testing only • Not redeemable on Google Play",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PureWhite.copy(alpha = 0.65f),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(22.dp))
 
                 // Two side-by-side translucent action buttons ("Pay again" | "Check Balance")
                 Row(

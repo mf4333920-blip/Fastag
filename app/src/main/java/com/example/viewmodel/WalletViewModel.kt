@@ -237,11 +237,11 @@ class WalletViewModel(
 
     fun setAppLockEnabled(enabled: Boolean) {
         viewModelScope.launch {
-            if (enabled && !uiState.value.hasPinConfigured) {
-                ephemeral.update { it.copy(errorMessage = "Set up a Payment PIN before enabling App Lock.") }
-            } else {
-                repository.setAppLockEnabled(enabled)
-                ephemeral.update { it.copy(infoMessage = if (enabled) "App Lock enabled" else "App Lock disabled") }
+            repository.setAppLockEnabled(enabled)
+            ephemeral.update {
+                it.copy(
+                    infoMessage = if (enabled) "In-display fingerprint app lock enabled" else "App lock disabled"
+                )
             }
         }
     }

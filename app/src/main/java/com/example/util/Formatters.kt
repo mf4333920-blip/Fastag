@@ -79,4 +79,18 @@ object Formatters {
             else -> "${parts.first().first()}${parts.last().first()}".uppercase()
         }
     }
+
+    private const val CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    private val redeemCodeRegex = Regex("TEST-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}")
+
+    fun generateRandomTestRedeemCode(): String {
+        fun group(): String = buildString {
+            repeat(4) { append(CODE_ALPHABET[random.nextInt(CODE_ALPHABET.length)]) }
+        }
+        return "TEST-${group()}-${group()}-${group()}"
+    }
+
+    fun extractRedeemCode(note: String): String? {
+        return redeemCodeRegex.find(note)?.value
+    }
 }

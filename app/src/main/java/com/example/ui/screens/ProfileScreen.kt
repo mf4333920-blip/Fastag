@@ -221,22 +221,10 @@ fun ProfileScreen(
         // Security section
         item {
             SectionGroup(title = "Security", modifier = Modifier.padding(horizontal = 20.dp)) {
-                ProfileNavRow(
-                    icon = Icons.Rounded.Pin,
-                    title = if (uiState.hasPinConfigured) "Change Payment PIN" else "Set Payment PIN",
-                    subtitle = if (uiState.hasPinConfigured) {
-                        "Configured • ${uiState.configuredPinLength}-digit salted hash"
-                    } else {
-                        "Protect payments with a 4 or 6 digit PIN"
-                    },
-                    onClick = onSetupOrChangePin,
-                    testTag = "profile_pin_row"
-                )
-                HorizontalDivider(color = CardBorder)
                 ProfileSwitchRow(
                     icon = Icons.Rounded.Lock,
                     title = "App Lock on Launch",
-                    subtitle = "Require PIN or fingerprint when opening FamApp",
+                    subtitle = "Require in-display fingerprint when opening FamApp",
                     checked = uiState.preferences.appLockEnabled,
                     onCheckedChange = onToggleAppLock,
                     testTag = "profile_applock_switch"
@@ -245,7 +233,7 @@ fun ProfileScreen(
                 ProfileSwitchRow(
                     icon = Icons.Rounded.Fingerprint,
                     title = "In-Display Fingerprint",
-                    subtitle = "Use device biometric sensor on lock & PIN screen",
+                    subtitle = "Confirm payments & unlock using optical biometric sensor",
                     checked = uiState.preferences.biometricEnabled,
                     onCheckedChange = onToggleBiometric,
                     testTag = "profile_biometric_switch"
@@ -272,17 +260,6 @@ fun ProfileScreen(
                     onCheckedChange = onToggleHideBalance,
                     testTag = "profile_hide_balance_switch"
                 )
-                if (uiState.hasPinConfigured) {
-                    HorizontalDivider(color = CardBorder)
-                    ProfileNavRow(
-                        icon = Icons.Rounded.DeleteSweep,
-                        title = "Remove Payment PIN",
-                        subtitle = "Clear saved PIN hash and disable App Lock",
-                        iconTint = StatusError,
-                        onClick = onRemovePin,
-                        testTag = "profile_remove_pin_row"
-                    )
-                }
             }
         }
 
@@ -300,8 +277,8 @@ fun ProfileScreen(
                 HorizontalDivider(color = CardBorder)
                 ProfileSwitchRow(
                     icon = Icons.Rounded.Vibration,
-                    title = "Keypad Haptics",
-                    subtitle = "Subtle vibration when entering PIN",
+                    title = "Sensor Haptics",
+                    subtitle = "Subtle vibration on fingerprint & taps",
                     checked = uiState.preferences.hapticsEnabled,
                     onCheckedChange = onToggleHaptics,
                     testTag = "profile_haptics_switch"
@@ -371,7 +348,7 @@ fun ProfileScreen(
             titleContentColor = PureWhite,
             textContentColor = SilverSecondary,
             title = { Text("Log out of FamApp?") },
-            text = { Text("Your local profile, encrypted PIN hash, and test transactions remain saved on this device.") },
+            text = { Text("Your local profile and test transactions remain saved on this device.") },
             confirmButton = {
                 Button(
                     onClick = { showLogoutDialog = false; onLogout() },
@@ -417,7 +394,7 @@ fun ProfileScreen(
             title = { Text("FamApp Prototype") },
             text = {
                 Text(
-                    "FamApp is a local wallet UI prototype built for testing flows such as QR scanning, encrypted Payment PIN verification, and ledger tracking. It is not connected to real banking or UPI networks, and no real money is transferred."
+                    "FamApp is a local wallet UI prototype built for testing flows such as QR scanning, in-display fingerprint authentication, random test recharge codes, and ledger tracking. It is not connected to real banking or UPI networks, and no real money is transferred."
                 )
             },
             confirmButton = {

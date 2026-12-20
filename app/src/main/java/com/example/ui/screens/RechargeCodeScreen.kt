@@ -642,7 +642,8 @@ private fun MyTestCodesSheet(
                 }
             } else {
                 codes.take(8).forEach { tx ->
-                    val syntheticCode = "TEST-${tx.referenceId.takeLast(6).padStart(6, '0')}-FAM"
+                    val syntheticCode = Formatters.extractRedeemCode(tx.note)
+                        ?: "TEST-${tx.referenceId.takeLast(4).padStart(4, '0')}-FAM1-TEST"
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = GraphiteCard,

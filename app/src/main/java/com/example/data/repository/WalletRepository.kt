@@ -232,6 +232,13 @@ class WalletRepository(
                 TxType.QR_PAY, TxType.BILL -> receiverName
                 else -> receiverName
             }
+            val finalNote = if (sourceFormat == "PLAY_CODE_SIM" && Formatters.extractRedeemCode(note) == null) {
+                val randomCode = Formatters.generateRandomTestRedeemCode()
+                val base = note.trim().ifBlank { "Simulated recharge voucher" }
+                "Code: $randomCode • $base"
+            } else {
+                note.trim().ifBlank { "Simulated test transfer" }
+            }
             val tx = TransactionEntity(
                 id = "tx_${UUID.randomUUID()}",
                 title = title,
@@ -241,7 +248,7 @@ class WalletRepository(
                 type = txType.name,
                 category = category,
                 status = TxStatus.COMPLETED.name,
-                note = note.trim().ifBlank { "Simulated test transfer" },
+                note = finalNote,
                 referenceId = Formatters.generateReferenceId(),
                 timestampMs = System.currentTimeMillis(),
                 isSimulated = true,

@@ -1,6 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +48,7 @@ import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -65,8 +73,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -124,28 +134,53 @@ fun HomeScreen(
             .fillMaxSize()
             .background(ObsidianBg)
     ) {
-        // Photorealistic dark pegboard desk hero backdrop
-        Image(
-            painter = painterResource(id = R.drawable.img_home_corkboard_bg_1797768418712),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+        // Cohesive obsidian dot-grid + subtle radial ember-orange glow backdrop
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(378.dp)
+                .height(392.dp)
                 .align(Alignment.TopCenter)
-        )
+        ) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to EmberOrange.copy(alpha = 0.22f),
+                        0.46f to Color(0xFF211106),
+                        0.82f to Color(0xFF0C0A09),
+                        1.0f to ObsidianBg
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 0.52f),
+                    radius = size.width * 0.78f
+                )
+            )
+            val step = 22.dp.toPx()
+            val dotRadius = 1.15.dp.toPx()
+            var y = 16.dp.toPx()
+            while (y < size.height - 20.dp.toPx()) {
+                val verticalFade = (1f - (y / size.height)).coerceIn(0f, 1f)
+                var x = 14.dp.toPx()
+                while (x < size.width - 10.dp.toPx()) {
+                    drawCircle(
+                        color = Color(0xFFFFFFFF).copy(alpha = 0.055f * verticalFade),
+                        radius = dotRadius,
+                        center = Offset(x, y)
+                    )
+                    x += step
+                }
+                y += step
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(390.dp)
+                .height(396.dp)
                 .align(Alignment.TopCenter)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0xBB080808),
-                            0.22f to Color(0x18080808),
-                            0.68f to Color(0x33080808),
-                            0.94f to Color(0xDD080808),
+                            0.0f to Color(0x66080808),
+                            0.25f to Color.Transparent,
+                            0.74f to Color(0x33080808),
                             1.0f to ObsidianBg
                         )
                     )
@@ -261,63 +296,179 @@ fun HomeScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Corkboard Sticky-Note "SCAN & PAY" Interactive Hero + Editable Name Tag Sticker
+            // Themed Obsidian & Ember-Orange "SCAN & PAY" Interactive Hero + Editable Name Badge
+            val scanTransition = rememberInfiniteTransition(label = "home_qr_laser")
+            val laserFraction by scanTransition.animateFloat(
+                initialValue = 0.14f,
+                targetValue = 0.86f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 2200, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "laser_y"
+            )
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(238.dp)
             ) {
-                // Tappable Scan & Pay area centered right over the yellow lined sticky note
-                Box(
+                // Dark-glass Scan & Pay centerpiece card with ember viewfinder brackets & animated laser
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color(0xFF141210),
+                    border = BorderStroke(
+                        1.2.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                EmberOrange.copy(alpha = 0.65f),
+                                Color(0xFF2E221A),
+                                EmberOrange.copy(alpha = 0.35f)
+                            )
+                        )
+                    ),
+                    shadowElevation = 18.dp,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(width = 216.dp, height = 186.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .size(width = 248.dp, height = 204.dp)
                         .bounceClickable(scaleDown = 0.96f, onClick = onScanQrClick)
-                        .testTag("home_corkboard_scan_card"),
-                    contentAlignment = Alignment.Center
+                        .testTag("home_corkboard_scan_card")
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                    Box(
                         modifier = Modifier
-                            .rotate(-4f)
-                            .padding(top = 18.dp)
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to EmberOrange.copy(alpha = 0.18f),
+                                        0.68f to Color(0xFF161311),
+                                        1.0f to Color(0xFF0E0D0C)
+                                    )
+                                )
+                            )
                     ) {
-                        Text(
-                            text = "SCAN &",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = SpaceGroteskFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 27.sp,
-                                letterSpacing = 0.8.sp
-                            ),
-                            color = Color(0xFF1A1610)
-                        )
-                        Text(
-                            text = "PAY",
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontFamily = SpaceGroteskFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 31.sp,
-                                letterSpacing = 1.4.sp
-                            ),
-                            color = Color(0xFF1A1610)
-                        )
+                        // Corner viewfinder brackets + soft scanning laser line
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val pad = 16.dp.toPx()
+                            val arm = 24.dp.toPx()
+                            val stroke = 3.2.dp.toPx()
+                            val bracketColor = EmberOrange
+
+                            // Top-left
+                            drawLine(bracketColor, Offset(pad, pad), Offset(pad + arm, pad), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                            // Top-right
+                            drawLine(bracketColor, Offset(size.width - pad - arm, pad), Offset(size.width - pad, pad), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(bracketColor, Offset(size.width - pad, pad), Offset(size.width - pad, pad + arm), strokeWidth = stroke, cap = StrokeCap.Round)
+                            // Bottom-left
+                            drawLine(bracketColor, Offset(pad, size.height - pad), Offset(pad + arm, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(bracketColor, Offset(pad, size.height - pad - arm), Offset(pad, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
+                            // Bottom-right
+                            drawLine(bracketColor, Offset(size.width - pad - arm, size.height - pad), Offset(size.width - pad, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(bracketColor, Offset(size.width - pad, size.height - pad - arm), Offset(size.width - pad, size.height - pad), strokeWidth = stroke, cap = StrokeCap.Round)
+
+                            // Animated ember laser line across scanner frame
+                            val lineY = size.height * laserFraction
+                            drawLine(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        EmberOrange.copy(alpha = 0.55f),
+                                        Color(0xFFFFB26B),
+                                        EmberOrange.copy(alpha = 0.55f),
+                                        Color.Transparent
+                                    )
+                                ),
+                                start = Offset(pad + 6.dp.toPx(), lineY),
+                                end = Offset(size.width - pad - 6.dp.toPx(), lineY),
+                                strokeWidth = 2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp, vertical = 18.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(EmberOrange.copy(alpha = 0.16f))
+                                    .border(1.dp, EmberOrange.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.QrCodeScanner,
+                                    contentDescription = "Scan any QR code",
+                                    tint = EmberOrange,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "SCAN &",
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontFamily = SpaceGroteskFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 23.sp,
+                                        letterSpacing = 0.9.sp
+                                    ),
+                                    color = PureWhite
+                                )
+                                Text(
+                                    text = "PAY",
+                                    style = MaterialTheme.typography.headlineSmall.copy(
+                                        fontFamily = SpaceGroteskFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 23.sp,
+                                        letterSpacing = 1.1.sp
+                                    ),
+                                    color = EmberOrange
+                                )
+                            }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFF1F1B18),
+                                border = BorderStroke(0.8.dp, EmberOrange.copy(alpha = 0.35f))
+                            ) {
+                                Text(
+                                    text = "Tap to open camera",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.3.sp
+                                    ),
+                                    color = SilverSecondary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
-                // Pinned Name Sticker Tag ("HELLO my ID is" -> tap to edit name!)
+                // Cohesive Charcoal + Ember editable ID badge ("HELLO my ID is" -> tap to edit name!)
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFFAF3E6),
-                    shadowElevation = 8.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF1C1815),
+                    shadowElevation = 10.dp,
                     border = BorderStroke(1.2.dp, EmberOrange),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 10.dp)
-                        .rotate(6f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .padding(top = 4.dp, end = 6.dp)
+                        .rotate(4f)
+                        .clip(RoundedCornerShape(12.dp))
                         .bounceClickable(scaleDown = 0.93f, onClick = onEditNameClick)
                         .testTag("home_name_tag_sticker")
                 ) {
@@ -325,7 +476,7 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .background(EmberOrange)
-                                .padding(horizontal = 10.dp, vertical = 2.dp)
+                                .padding(horizontal = 10.dp, vertical = 2.5.dp)
                         ) {
                             Text(
                                 text = "HELLO my ID is",
@@ -334,7 +485,7 @@ fun HomeScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp
                                 ),
-                                color = PureWhite
+                                color = ObsidianBg
                             )
                         }
                         Row(
@@ -349,7 +500,7 @@ fun HomeScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     fontStyle = FontStyle.Italic
                                 ),
-                                color = ObsidianBg,
+                                color = PureWhite,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -363,42 +514,44 @@ fun HomeScreen(
                         Text(
                             text = profile.walletHandle.take(14),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.sp),
-                            color = Color(0xFF554A3D),
-                            modifier = Modifier.padding(bottom = 3.dp)
+                            color = SilverSecondary,
+                            modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
                 }
 
-                // Taped "NEW 🔥" mini dark stamp on bottom-left matching reference
+                // Cohesive ember instant badge on bottom-left
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xEE181412),
-                    border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.6f)),
+                    color = Color(0xFF1A1410),
+                    border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.65f)),
                     shadowElevation = 8.dp,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 26.dp, bottom = 14.dp)
-                        .rotate(-6f)
+                        .padding(start = 16.dp, bottom = 10.dp)
+                        .rotate(-4f)
                         .bounceClickable(scaleDown = 0.94f, onClick = onScanQrClick)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = "NEW",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = SpaceGroteskFamily,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = PureWhite
-                        )
                         Icon(
                             imageVector = Icons.Rounded.LocalFireDepartment,
                             contentDescription = null,
                             tint = EmberOrange,
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "INSTANT QR",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = SpaceGroteskFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.4.sp
+                            ),
+                            color = PureWhite
                         )
                     }
                 }
@@ -859,7 +1012,7 @@ fun HomeScreen(
                     }
                     Text(
                         text = if (uiState.preferences.hideBalance) "Balance masked • Tap Check Balance"
-                        else "Test Balance: ${Formatters.formatInr(profile.balancePaise)} • ${if (uiState.hasPinConfigured) "PIN Active" else "Set PIN"}",
+                        else "Test Balance: ${Formatters.formatInr(profile.balancePaise)} • ${if (uiState.preferences.biometricEnabled) "Fingerprint Lock Active" else "Fingerprint Off"}",
                         style = MaterialTheme.typography.labelSmall,
                         color = SilverSecondary
                     )

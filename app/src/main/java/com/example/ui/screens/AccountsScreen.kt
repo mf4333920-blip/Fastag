@@ -488,8 +488,8 @@ fun AccountsScreen(
                         )
                         ManageMoneyRow(
                             icon = Icons.Rounded.Lock,
-                            title = "Payment PIN & security",
-                            subtitle = if (uiState.hasPinConfigured) "${uiState.configuredPinLength}-digit hashed PIN active" else "Set up a payment PIN",
+                            title = "In-display fingerprint lock",
+                            subtitle = if (uiState.preferences.biometricEnabled) "Fingerprint verification active" else "Tap to test optical sensor",
                             onClick = onManagePinClick
                         )
                         ManageMoneyRow(
@@ -525,7 +525,7 @@ fun AccountsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     SafetyTipCard(
-                        text = "Never share your payment PIN",
+                        text = "Keep fingerprint lock turned on",
                         modifier = Modifier.weight(1f)
                     )
                 }
