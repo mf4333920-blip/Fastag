@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">FamApp</string>
+    <string name="tagline">Smart Black &amp; Orange Wallet</string>
+    <string name="test_mode_badge">Test Wallet</string>
+    <string name="simulated_notice">Simulated test transaction — no real banking or UPI funds are transferred.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_scan">Scan</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_add_money">Add Money</string>
+    <string name="action_send_money">Send Money</string>
+    <string name="camera_permission_title">Camera Access Needed</string>
+    <string name="camera_permission_body">Allow camera access to scan FamApp or UPI test QR codes live, or pick an image directly from your gallery.</string>
+    <string name="cd_famapp_logo">FamApp logo</string>
+    <string name="cd_profile_avatar">User profile avatar</string>
+    <string name="cd_toggle_balance">Toggle wallet balance visibility</string>
+    <string name="cd_copy_handle">Copy wallet handle</string>
+    <string name="cd_notifications">View notifications</string>
+    <string name="cd_toggle_torch">Toggle flashlight</string>
+    <string name="cd_pick_gallery">Pick QR image from gallery</string>
+    <string name="cd_navigate_back">Navigate back</string>
+</resources>

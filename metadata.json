@@ -1,0 +1,6 @@
+{
+  "name": "FamApp",
+  "description": "A sleek black-and-orange digital wallet prototype with QR scanning, secure PIN verification, transaction history, and cloud-synced profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
