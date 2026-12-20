@@ -17,9 +17,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,24 +46,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.AutoGraph
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -96,13 +104,16 @@ import com.example.ui.components.bounceClickable
 import com.example.ui.components.isCredit
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.CardBorder
+import com.example.ui.theme.CharcoalSurface
 import com.example.ui.theme.EmberOrange
+import com.example.ui.theme.GraphiteCard
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.SilverSecondary
 import com.example.ui.theme.SpaceGroteskFamily
 import com.example.util.Formatters
+import com.example.util.SoundHelper
 
 private val EmeraldHeroDeep = Color(0xFF042211)
 private val EmeraldBubbleFill = Color(0xDD082213)
@@ -110,6 +121,42 @@ private val EmeraldActionFill = Color(0x550C381D)
 private val EmeraldActionBorder = Color(0x664ADE80)
 private val EmeraldCheckTint = Color(0xFF4ADE80)
 
+private enum class ReceiptPreviewStatus(val label: String, val pillText: String, val description: String, val accent: Color, val heroDeep: Color, val bubbleFill: Color) {
+    PROCESSING(
+        label = "Processing",
+        pillText = "PROCESSING • TEST",
+        description = "Pending confirmation state",
+        accent = Color(0xFFFFA940),
+        heroDeep = Color(0xFF281703),
+        bubbleFill = Color(0xDD261604)
+    ),
+    FAILED(
+        label = "Failed",
+        pillText = "FAILED • TEST",
+        description = "Declined / error state",
+        accent = Color(0xFFEF4444),
+        heroDeep = Color(0xFF2B0808),
+        bubbleFill = Color(0xDD280A0A)
+    ),
+    SUCCESS(
+        label = "Success",
+        pillText = "TEST TRANSACTION",
+        description = "Completed payment state",
+        accent = EmeraldCheckTint,
+        heroDeep = EmeraldHeroDeep,
+        bubbleFill = EmeraldBubbleFill
+    ),
+    CREDITED(
+        label = "Credited",
+        pillText = "CREDITED • TEST",
+        description = "Incoming wallet credit state",
+        accent = Color(0xFF34D399),
+        heroDeep = Color(0xFF03291B),
+        bubbleFill = Color(0xDD062419)
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PaymentResultScreen(
     transaction: TransactionEntity,
@@ -127,6 +174,14 @@ fun PaymentResultScreen(
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     val credit = transaction.isCredit()
+    var previewStatus by remember(transaction.id) {
+        mutableStateOf(if (credit) ReceiptPreviewStatus.CREDITED else ReceiptPreviewStatus.SUCCESS)
+    }
+    var showStatusPicker by remember { mutableStateOf(false) }
+    val activeAccent = previewStatus.accent
+    val activeHeroDeep = previewStatus.heroDeep
+    val activeBubbleFill = previewStatus.bubbleFill
+    val showAsCredit = previewStatus == ReceiptPreviewStatus.CREDITED
     val testUtr = remember(transaction.referenceId, transaction.timestampMs) {
         Formatters.deriveSimulatedTestUtr(transaction.referenceId, transaction.timestampMs)
     }
@@ -226,28 +281,29 @@ fun PaymentResultScreen(
             .verticalScroll(scrollState)
             .windowInsetsPadding(WindowInsets.navigationBars)
     ) {
-        // 1. Emerald Sunburst Hero Header
+        // 1. Dynamic Status Hero Header (Success / Credited / Processing / Failed)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(EmeraldHeroDeep)
+                .background(activeHeroDeep)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_postpay_bg_1797767464869),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                alpha = if (previewStatus == ReceiptPreviewStatus.SUCCESS || previewStatus == ReceiptPreviewStatus.CREDITED) 1f else 0.25f,
                 modifier = Modifier.matchParentSize()
             )
-            // Soft top vignette + smooth fade into obsidian bottom edge
+            // Soft top vignette + state-tinted fade into obsidian bottom edge
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .background(
                         Brush.verticalGradient(
                             colorStops = arrayOf(
-                                0.0f to Color(0x66021209),
-                                0.45f to Color(0x22042211),
-                                0.88f to Color(0xAA051D0E),
+                                0.0f to activeHeroDeep.copy(alpha = 0.65f),
+                                0.45f to activeHeroDeep.copy(alpha = 0.32f),
+                                0.88f to activeHeroDeep.copy(alpha = 0.82f),
                                 1.0f to ObsidianBg
                             )
                         )
@@ -281,8 +337,8 @@ fun PaymentResultScreen(
 
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x55000000),
-                        border = BorderStroke(1.dp, EmeraldActionBorder.copy(alpha = 0.55f))
+                        color = Color(0x66000000),
+                        border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.55f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -293,10 +349,10 @@ fun PaymentResultScreen(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(AmberGlow)
+                                    .background(activeAccent)
                             )
                             Text(
-                                text = if (credit) "TEST FUNDS ADDED" else "TEST TRANSACTION",
+                                text = previewStatus.pillText,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 0.9.sp
@@ -307,6 +363,16 @@ fun PaymentResultScreen(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { SoundHelper.playFaahPaySound(context) },
+                            modifier = Modifier.testTag("result_replay_sound_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VolumeUp,
+                                contentDescription = "Replay payment sound",
+                                tint = PureWhite
+                            )
+                        }
                         IconButton(
                             onClick = onViewReceiptDetails,
                             modifier = Modifier.testTag("result_details_button")
@@ -332,7 +398,7 @@ fun PaymentResultScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // Animated success check halo with expanding emerald ripple ring
+                // Animated status halo with expanding ripple ring
                 Box(
                     modifier = Modifier.size(84.dp),
                     contentAlignment = Alignment.Center
@@ -346,7 +412,7 @@ fun PaymentResultScreen(
                                 alpha = pulseAlpha
                             }
                             .clip(CircleShape)
-                            .border(2.dp, EmeraldCheckTint, CircleShape)
+                            .border(2.dp, activeAccent, CircleShape)
                     )
                     Box(
                         modifier = Modifier
@@ -356,16 +422,35 @@ fun PaymentResultScreen(
                             }
                             .size(64.dp)
                             .clip(CircleShape)
-                            .background(EmeraldCheckTint.copy(alpha = 0.16f))
-                            .border(1.5.dp, EmeraldCheckTint.copy(alpha = 0.6f), CircleShape),
+                            .background(activeAccent.copy(alpha = 0.16f))
+                            .border(1.5.dp, activeAccent.copy(alpha = 0.65f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = if (credit) "Test funds recorded" else "Test transfer recorded",
-                            tint = EmeraldCheckTint,
-                            modifier = Modifier.size(36.dp)
-                        )
+                        when (previewStatus) {
+                            ReceiptPreviewStatus.PROCESSING -> CircularProgressIndicator(
+                                color = activeAccent,
+                                strokeWidth = 3.dp,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            ReceiptPreviewStatus.FAILED -> Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = "Failed status preview",
+                                tint = activeAccent,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            ReceiptPreviewStatus.CREDITED -> Icon(
+                                imageVector = Icons.Rounded.ArrowDownward,
+                                contentDescription = "Credited status preview",
+                                tint = activeAccent,
+                                modifier = Modifier.size(34.dp)
+                            )
+                            ReceiptPreviewStatus.SUCCESS -> Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = "Test transfer recorded",
+                                tint = activeAccent,
+                                modifier = Modifier.size(36.dp)
+                            )
+                        }
                     }
                 }
 
@@ -373,7 +458,12 @@ fun PaymentResultScreen(
 
                 // Recipient / source title
                 Text(
-                    text = if (credit) "Added to FamApp Wallet" else "Recorded to ${transaction.counterpartyName}",
+                    text = when (previewStatus) {
+                        ReceiptPreviewStatus.PROCESSING -> "Processing ${transaction.counterpartyName}..."
+                        ReceiptPreviewStatus.FAILED -> "Failed to pay ${transaction.counterpartyName}"
+                        ReceiptPreviewStatus.CREDITED -> "Credited to FamApp Wallet"
+                        ReceiptPreviewStatus.SUCCESS -> if (credit) "Added to FamApp Wallet" else "Recorded to ${transaction.counterpartyName}"
+                    },
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.SemiBold
                     ),
@@ -405,20 +495,20 @@ fun PaymentResultScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(22.dp))
-                                .background(EmeraldBubbleFill)
-                                .border(1.dp, PureWhite.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                                .background(activeBubbleFill)
+                                .border(1.dp, activeAccent.copy(alpha = 0.25f), RoundedCornerShape(22.dp))
                                 .padding(horizontal = 32.dp, vertical = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "₹ ${Formatters.formatRupeesPlain(animatedPaise.toLong())}",
+                                text = "${if (showAsCredit) "+ " else ""}₹ ${Formatters.formatRupeesPlain(animatedPaise.toLong())}",
                                 style = MaterialTheme.typography.displayMedium.copy(
                                     fontFamily = SpaceGroteskFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 40.sp,
                                     letterSpacing = (-0.5).sp
                                 ),
-                                color = PureWhite
+                                color = if (previewStatus == ReceiptPreviewStatus.FAILED) Color(0xFFFCA5A5) else PureWhite
                             )
                         }
                         // Crisp speech-bubble pointer notch on bottom right
@@ -433,7 +523,7 @@ fun PaymentResultScreen(
                                 lineTo(size.width * 0.78f, size.height)
                                 close()
                             }
-                            drawPath(path = notch, color = EmeraldBubbleFill)
+                            drawPath(path = notch, color = activeBubbleFill)
                         }
                     }
                 }
@@ -952,23 +1042,144 @@ fun PaymentResultScreen(
 
             Spacer(Modifier.height(4.dp))
 
-            // Primary exit button
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = EmberOrange),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("result_back_to_wallet_button")
+            // Primary exit button — tap to exit, HOLD to switch receipt preview status
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = EmberOrange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .combinedClickable(
+                            onClick = onDismiss,
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                showStatusPicker = true
+                            }
+                        )
+                        .testTag("result_back_to_wallet_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Back to Wallet",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = PureWhite
+                        )
+                    }
+                }
                 Text(
-                    text = "Back to Wallet",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = PureWhite
+                    text = "Hold button to preview Processing, Failed, Success, or Credited",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SilverSecondary.copy(alpha = 0.65f),
+                    textAlign = TextAlign.Center
                 )
             }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    if (showStatusPicker) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showStatusPicker = false },
+            sheetState = sheetState,
+            containerColor = CharcoalSurface,
+            contentColor = PureWhite
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Preview Status State",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = SpaceGroteskFamily,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = PureWhite
+                )
+                Text(
+                    text = "Choose how this test receipt screen should appear.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SilverSecondary
+                )
+                Spacer(Modifier.height(4.dp))
+                ReceiptPreviewStatus.entries.forEach { statusOption ->
+                    val selected = statusOption == previewStatus
+                    val icon = when (statusOption) {
+                        ReceiptPreviewStatus.PROCESSING -> Icons.Rounded.HourglassTop
+                        ReceiptPreviewStatus.FAILED -> Icons.Rounded.ErrorOutline
+                        ReceiptPreviewStatus.SUCCESS -> Icons.Rounded.CheckCircle
+                        ReceiptPreviewStatus.CREDITED -> Icons.Rounded.ArrowDownward
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) statusOption.accent.copy(alpha = 0.16f) else GraphiteCard,
+                        border = BorderStroke(
+                            width = if (selected) 1.5.dp else 1.dp,
+                            color = if (selected) statusOption.accent else CardBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .bounceClickable(scaleDown = 0.96f) {
+                                previewStatus = statusOption
+                                showStatusPicker = false
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            .testTag("status_option_${statusOption.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(statusOption.accent.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = statusOption.accent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = statusOption.label,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = PureWhite
+                                )
+                                Text(
+                                    text = statusOption.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SilverSecondary
+                                )
+                            }
+                            if (selected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = "Selected",
+                                    tint = statusOption.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
