@@ -4,7 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.local.ContactEntity
 import com.example.data.local.FamAppDatabase
 import com.example.data.local.PreferencesManager
+import com.example.data.local.TxType
 import com.example.data.repository.WalletRepository
 import com.example.ui.components.AddMoneySheet
 import com.example.ui.components.FamAppBottomNavBar
@@ -37,7 +43,6 @@ import com.example.ui.components.MainTab
 import com.example.ui.components.MyQrSheet
 import com.example.ui.components.QuickBillsSheet
 import com.example.ui.components.SendMoneySheet
-import com.example.ui.components.TestTransactionResultSheet
 import com.example.ui.components.TransactionDetailSheet
 import com.example.ui.screens.AccountsScreen
 import com.example.ui.screens.CheckBalanceSheet
@@ -45,6 +50,7 @@ import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.KeeperScreen
 import com.example.ui.screens.PayContactsScreen
+import com.example.ui.screens.PaymentResultScreen
 import com.example.ui.screens.PinScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QrScannerScreen
@@ -58,6 +64,7 @@ import com.example.ui.theme.EmberOrange
 import com.example.ui.theme.FamAppTheme
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.PureWhite
+import com.example.util.Formatters
 import com.example.viewmodel.PinMode
 import com.example.viewmodel.WalletViewModel
 import kotlinx.coroutines.launch
@@ -476,10 +483,39 @@ private fun FamAppRoot(viewModel: WalletViewModel) {
         )
     }
 
-    uiState.completedTransaction?.let { tx ->
-        TestTransactionResultSheet(
-            transaction = tx,
-            onDismiss = { viewModel.clearCompletedTransaction() }
-        )
+    AnimatedVisibility(
+        visible = uiState.completedTransaction != null,
+        enter = fadeIn() + slideInVertically(initialOffsetY = { it / 6 }),
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 6 })
+    ) {
+        uiState.completedTransaction?.let { tx ->
+            PaymentResultScreen(
+                transaction = tx,
+                availableBalancePaise = uiState.profile?.balancePaise ?: 0L,
+                onDismiss = { viewModel.clearCompletedTransaction() },
+                onPayAgain = {
+                    viewModel.clearCompletedTransaction()
+                    route = AppRoute.SendAmount(
+                        ContactEntity(
+                            handle = tx.counterpartyHandle,
+                            name = tx.counterpartyName,
+                            subtitle = "Recent payee",
+                            initials = Formatters.initialsFor(tx.counterpartyName),
+                            isMerchant = tx.type == TxType.QR_PAY.name
+                        )
+                    )
+                },
+                onExploreRewards = {
+                    viewModel.clearCompletedTransaction()
+                    activeTab = MainTab.REWARDS
+                    route = AppRoute.Main
+                },
+                onExploreTips = {
+                    viewModel.clearCompletedTransaction()
+                    activeTab = MainTab.SPENDS
+                    route = AppRoute.Main
+                }
+            )
+        }
     }
 }

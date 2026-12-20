@@ -1,0 +1,876 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AutoGraph
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.local.TransactionEntity
+import com.example.ui.components.bounceClickable
+import com.example.ui.components.isCredit
+import com.example.ui.theme.AmberGlow
+import com.example.ui.theme.CardBorder
+import com.example.ui.theme.EmberOrange
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.PureWhite
+import com.example.ui.theme.SilverSecondary
+import com.example.ui.theme.SpaceGroteskFamily
+import com.example.util.Formatters
+
+private val EmeraldHeroDeep = Color(0xFF042211)
+private val EmeraldBubbleFill = Color(0xDD082213)
+private val EmeraldActionFill = Color(0x550C381D)
+private val EmeraldActionBorder = Color(0x664ADE80)
+private val EmeraldCheckTint = Color(0xFF4ADE80)
+
+@Composable
+fun PaymentResultScreen(
+    transaction: TransactionEntity,
+    availableBalancePaise: Long,
+    onDismiss: () -> Unit,
+    onPayAgain: () -> Unit,
+    onExploreRewards: () -> Unit,
+    onExploreTips: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onDismiss)
+
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val credit = transaction.isCredit()
+
+    var revealBalance by remember { mutableStateOf(false) }
+    var animateIn by remember { mutableStateOf(false) }
+
+    LaunchedEffect(transaction.id) {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        animateIn = true
+    }
+
+    val badgeScale by animateFloatAsState(
+        targetValue = if (animateIn) 1f else 0.5f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "result_badge_scale"
+    )
+    val bubbleScale by animateFloatAsState(
+        targetValue = if (animateIn) 1f else 0.88f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "result_bubble_scale"
+    )
+
+    val shareSummary: () -> Unit = {
+        val kind = if (credit) "Simulated test funds added" else "Simulated test transfer"
+        val shareText = buildString {
+            appendLine("FamApp Test Wallet Summary")
+            appendLine("$kind: ${Formatters.formatInr(transaction.amountPaise)}")
+            appendLine("Counterparty: ${transaction.counterpartyName} (${transaction.counterpartyHandle})")
+            appendLine("Reference: ${transaction.referenceId}")
+            appendLine("Time: ${Formatters.formatFullDateTime(transaction.timestampMs)}")
+            append("Note: Local test record only. No real bank or UPI transfer occurred.")
+        }
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, shareText)
+        }
+        context.startActivity(Intent.createChooser(intent, "Share Test Summary"))
+    }
+
+    val scrollState = rememberScrollState()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(ObsidianBg)
+            .verticalScroll(scrollState)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+    ) {
+        // 1. Emerald Sunburst Hero Header
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(EmeraldHeroDeep)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_postpay_bg_1797767464869),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            // Soft top vignette + smooth fade into obsidian bottom edge
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color(0x66021209),
+                                0.45f to Color(0x22042211),
+                                0.88f to Color(0xAA051D0E),
+                                1.0f to ObsidianBg
+                            )
+                        )
+                    )
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top action bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("result_close_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back to wallet",
+                            tint = PureWhite
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0x55000000),
+                        border = BorderStroke(1.dp, EmeraldActionBorder.copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(AmberGlow)
+                            )
+                            Text(
+                                text = if (credit) "TEST FUNDS ADDED" else "TEST TRANSACTION",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.9.sp
+                                ),
+                                color = PureWhite
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = shareSummary,
+                        modifier = Modifier.testTag("result_share_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Share test summary",
+                            tint = PureWhite
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Animated success check halo
+                Box(
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = badgeScale
+                            scaleY = badgeScale
+                        }
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(EmeraldCheckTint.copy(alpha = 0.16f))
+                        .border(1.5.dp, EmeraldCheckTint.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = if (credit) "Test funds recorded" else "Test transfer recorded",
+                        tint = EmeraldCheckTint,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                // Recipient / source title
+                Text(
+                    text = if (credit) "Added to FamApp Wallet" else "Recorded to ${transaction.counterpartyName}",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = PureWhite,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = transaction.counterpartyHandle,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = PureWhite.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(Modifier.height(22.dp))
+
+                // Centered translucent amount speech bubble matching reference screenshot
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = bubbleScale
+                        scaleY = bubbleScale
+                    }
+                ) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(EmeraldBubbleFill)
+                                .border(1.dp, PureWhite.copy(alpha = 0.14f), RoundedCornerShape(22.dp))
+                                .padding(horizontal = 32.dp, vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "₹ ${Formatters.formatRupeesPlain(transaction.amountPaise)}",
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontFamily = SpaceGroteskFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 40.sp,
+                                    letterSpacing = (-0.5).sp
+                                ),
+                                color = PureWhite
+                            )
+                        }
+                        // Crisp speech-bubble pointer notch on bottom right
+                        Canvas(
+                            modifier = Modifier
+                                .padding(end = 26.dp)
+                                .size(width = 18.dp, height = 9.dp)
+                        ) {
+                            val notch = Path().apply {
+                                moveTo(0f, 0f)
+                                lineTo(size.width, 0f)
+                                lineTo(size.width * 0.78f, size.height)
+                                close()
+                            }
+                            drawPath(path = notch, color = EmeraldBubbleFill)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = "${transaction.referenceId} • ${Formatters.formatRelativeDate(transaction.timestampMs)}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = PureWhite.copy(alpha = 0.68f),
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Simulated local wallet record • No real bank or UPI transfer",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AmberGlow.copy(alpha = 0.92f),
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(Modifier.height(24.dp))
+
+                // Two side-by-side translucent action buttons ("Pay again" | "Check Balance")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HeroActionPill(
+                        icon = if (credit) Icons.Rounded.Check else Icons.Rounded.Refresh,
+                        label = if (credit) "Done" else "Pay again",
+                        onClick = if (credit) onDismiss else onPayAgain,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(if (credit) "result_done_button" else "result_pay_again_button")
+                    )
+                    HeroActionPill(
+                        icon = if (revealBalance) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                        label = if (revealBalance) {
+                            Formatters.formatInr(availableBalancePaise, showDecimals = false)
+                        } else {
+                            "Check Balance"
+                        },
+                        animateLabel = true,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            revealBalance = !revealBalance
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("result_check_balance_button")
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                // Subtle bottom drag-handle bar matching the reference screen
+                Box(
+                    modifier = Modifier
+                        .width(42.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(PureWhite.copy(alpha = 0.28f))
+                )
+            }
+        }
+
+        // 2. Scrollable Dark Feed Below Hero (strictly Black + Ember/Amber theme)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ObsidianBg)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Cashback / FamCoins Keychain Banner
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.35f)),
+                color = Color(0xFF140D07),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(106.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .bounceClickable(onClick = onExploreRewards)
+                    .testTag("result_rewards_banner")
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_coins_charm_1797767464439),
+                        contentDescription = "FamCoins cashback charm",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    // Scrim on right side for razor-sharp text legibility
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color(0x11080808),
+                                        0.38f to Color(0x990D0906),
+                                        0.68f to Color(0xDD120B06),
+                                        1.0f to Color(0xEE120B06)
+                                    )
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxWidth(0.62f)
+                            .padding(end = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(AmberGlow)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "FamCoins bonus",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = ObsidianBg
+                                )
+                            }
+                            Text(
+                                text = "up to 5%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = PureWhite
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "on all test merchant spends",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = PureWhite.copy(alpha = 0.9f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = AmberGlow,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Orange Editorial Money Tips Card
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.4f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(148.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .bounceClickable(onClick = onExploreTips)
+                    .testTag("result_tips_banner")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF7D2E00),
+                                    Color(0xFFD95800),
+                                    Color(0xFF4A1B00)
+                                )
+                            )
+                        )
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                ) {
+                    // Decorative layered insight tiles on the right
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 2.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF1F130B),
+                            border = BorderStroke(1.dp, AmberGlow.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .size(width = 76.dp, height = 86.dp)
+                                .graphicsLayer {
+                                    rotationZ = -9f
+                                    translationX = (-34).dp.toPx()
+                                    translationY = 12.dp.toPx()
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MonetizationOn,
+                                    contentDescription = null,
+                                    tint = AmberGlow,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Text(
+                                    text = "+5%",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = SpaceGroteskFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = PureWhite
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = PureWhite,
+                            modifier = Modifier
+                                .size(width = 78.dp, height = 90.dp)
+                                .graphicsLayer {
+                                    rotationZ = 8f
+                                    translationX = 4.dp.toPx()
+                                    translationY = (-6).dp.toPx()
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoGraph,
+                                    contentDescription = null,
+                                    tint = EmberOrange,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Track",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.ExtraBold
+                                        ),
+                                        color = ObsidianBg
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                        contentDescription = null,
+                                        tint = EmberOrange,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Left editorial copy + crisp white CTA pill
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxWidth(0.64f),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Money with",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = SpaceGroteskFamily,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = PureWhite
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .rotate(-2f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(AmberGlow)
+                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "smarts",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontFamily = SpaceGroteskFamily,
+                                        fontWeight = FontWeight.ExtraBold
+                                    ),
+                                    color = ObsidianBg
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Track budgets & build better habits",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PureWhite.copy(alpha = 0.88f),
+                            maxLines = 2
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = PureWhite
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Check it out",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = ObsidianBg
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = ObsidianBg,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2-Column Lifestyle Deal Cards
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LifestyleDealCard(
+                    imageRes = R.drawable.img_deal_earbuds_1797767464320,
+                    badgeText = "AUDIO",
+                    title = "Explore earbuds",
+                    subtitle = "Test perk • 2x coins",
+                    onClick = onExploreRewards,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("result_deal_earbuds_card")
+                )
+                LifestyleDealCard(
+                    imageRes = R.drawable.img_deal_streetwear_1797767465782,
+                    badgeText = "STYLE",
+                    title = "Flat 20% test perk",
+                    subtitle = "On orders of ₹999+",
+                    onClick = onExploreRewards,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("result_deal_style_card")
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Primary exit button
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = EmberOrange),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("result_back_to_wallet_button")
+            ) {
+                Text(
+                    text = "Back to Wallet",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun HeroActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    animateLabel: Boolean = false
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = EmeraldActionFill,
+        border = BorderStroke(1.dp, EmeraldActionBorder.copy(alpha = 0.55f)),
+        modifier = modifier
+            .height(54.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .bounceClickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = PureWhite,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            if (animateLabel) {
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                    },
+                    label = "hero_action_label"
+                ) { target ->
+                    Text(
+                        text = target,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = if (target.startsWith("₹")) SpaceGroteskFamily else MaterialTheme.typography.labelLarge.fontFamily
+                        ),
+                        color = PureWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LifestyleDealCard(
+    imageRes: Int,
+    badgeText: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, CardBorder),
+        color = Color(0xFF181818),
+        modifier = modifier
+            .aspectRatio(0.92f)
+            .clip(RoundedCornerShape(22.dp))
+            .bounceClickable(onClick = onClick)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = "$badgeText $title",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            // Top badge pill
+            Surface(
+                shape = CircleShape,
+                color = PureWhite,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp
+                    ),
+                    color = ObsidianBg,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+
+            // Bottom frosted caption strip
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xD81C1C1E), Color(0xEE111112))
+                        )
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SilverSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,9 +45,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.ui.components.TestModePill
 import com.example.ui.theme.AmberGlow
 import com.example.ui.theme.CardBorder
@@ -135,7 +139,7 @@ fun RewardsScreen(
                     )
                 }
 
-                // Hero Coin Balance Banner
+                // Hero Coin Balance Banner with studio charm artwork
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, EmberOrange.copy(alpha = 0.45f)),
@@ -144,20 +148,36 @@ fun RewardsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(Color(0xFF2B1300), Color(0xFF18100A), Color(0xFF121212))
-                                )
-                            )
-                            .padding(22.dp)
+                            .height(136.dp)
                     ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_coins_charm_1797767464439),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colorStops = arrayOf(
+                                            0.0f to Color(0xEC160C05),
+                                            0.56f to Color(0xC8140B04),
+                                            1.0f to Color(0x33080808)
+                                        )
+                                    )
+                                )
+                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(20.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Your FamCoins", style = MaterialTheme.typography.bodySmall, color = SilverSecondary)
+                                Text("Your FamCoins", style = MaterialTheme.typography.bodySmall, color = PureWhite.copy(alpha = 0.8f))
                                 Text(
                                     text = "${profile.rewardsCoins}",
                                     style = MaterialTheme.typography.displayLarge.copy(
@@ -169,17 +189,17 @@ fun RewardsScreen(
                                 Text(
                                     text = "Simulated reward points • no cash value",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = SilverSecondary
+                                    color = PureWhite.copy(alpha = 0.72f)
                                 )
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(64.dp)
+                                    .size(54.dp)
                                     .clip(CircleShape)
-                                    .background(SoftEmberTint),
+                                    .background(Color(0x66080808)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.EmojiEvents, null, tint = AmberGlow, modifier = Modifier.size(34.dp))
+                                Icon(Icons.Rounded.EmojiEvents, null, tint = AmberGlow, modifier = Modifier.size(28.dp))
                             }
                         }
                     }
@@ -266,8 +286,20 @@ fun RewardsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    VoucherStealTile("Gaming Pack", "Win 2x Coins", Icons.Rounded.SportsEsports, EmberOrange, Modifier.weight(1f))
-                    VoucherStealTile("Shopping Perk", "Up to 5% Coins", Icons.Rounded.ShoppingBag, AmberGlow, Modifier.weight(1f))
+                    FeaturedDealPhotoTile(
+                        imageRes = R.drawable.img_deal_earbuds_1797767464320,
+                        tag = "AUDIO",
+                        title = "Wireless Earbuds",
+                        subtitle = "2x test coins",
+                        modifier = Modifier.weight(1f)
+                    )
+                    FeaturedDealPhotoTile(
+                        imageRes = R.drawable.img_deal_streetwear_1797767465782,
+                        tag = "STYLE",
+                        title = "Streetwear Drop",
+                        subtitle = "Flat 20% test perk",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -309,6 +341,67 @@ private fun RewardStatPill(
                 ),
                 color = PureWhite
             )
+        }
+    }
+}
+
+@Composable
+private fun FeaturedDealPhotoTile(
+    imageRes: Int,
+    tag: String,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = GraphiteCard,
+        border = BorderStroke(1.dp, CardBorder),
+        modifier = modifier.height(148.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = "$tag $title",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Surface(
+                shape = CircleShape,
+                color = PureWhite,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(8.dp)
+            ) {
+                Text(
+                    text = tag,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = ObsidianBg,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0x00000000), Color(0xE0101012))
+                        )
+                    )
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = PureWhite
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AmberGlow
+                )
+            }
         }
     }
 }
